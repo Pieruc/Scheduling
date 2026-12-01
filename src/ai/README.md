@@ -40,6 +40,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
+Per il training di M1 e M2 servono anche LightGBM e scikit-learn (extra `train`,
+non necessario al servizio):
+
+```bash
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,train]"
+```
+
 Tutti i comandi seguenti si lanciano da `Scheduling/src/ai`. Su Windows si usa
 `.\.venv\Scripts\python.exe`; altrove `.venv/bin/python`.
 
@@ -82,6 +89,22 @@ I dataset grezzi stanno fuori dalla repo, nella cartella `Dataset` accanto a
 | JSPLIB | `Dataset/JSPLIB` | 162 | non trovata | convertito |
 | PSPLIB j30, j60, j90, j120 (modo singolo) | `Dataset/PSPLIB` | 480 + 480 + 480 + 600 | non verificata | scaricato, non convertito |
 | MSLIB v2.2, set 1–5 | `Dataset/MSLIB/MSLIB_v2_2` | 13.200 + 18.002 + 23.760 + 10.000 + 78 | uso per ricerca, citare Snauwaert & Vanhoucke (EJOR 2023); nessun testo di licenza trovato | scaricato, non convertito |
+
+Log di eventi per M1, da 4TU.ResearchData, tutti con licenza 4TU General Terms of
+Use (da dichiarare nel deliverable 3). Ogni cartella ha un `SOURCE.json` con DOI,
+pagina e file.
+
+| Log | Cartella | File | Ruolo (documento "Dataset per M1 e M2") | Stato |
+|---|---|---|---|---|
+| Production Analysis with Process Mining Technology (Levy, 2014) | `Dataset/EventLogs/Production_Analysis_Levy2014` | `data.zip`, 1,4 MB | fabbrica: training (primo ~70% degli ordini) e validazione | scaricato, non convertito |
+| BPI Challenge 2015, comuni 1–4 | `Dataset/EventLogs/BPIC15_1` … `BPIC15_4` | XES, 34–47 MB ciascuno | PA: training | scaricato, non convertito |
+| BPI Challenge 2015, comune 5 | `Dataset/EventLogs/BPIC15_5` | XES, 46 MB | PA: validazione (ente mai visto) | scaricato, non convertito |
+| BPI Challenge 2017 | `Dataset/EventLogs/BPIC17` | `.xes.gz`, 30 MB | servizi: training (1° semestre 2016) e validazione (2°) | scaricato, non convertito |
+| Road Traffic Fine Management Process | `Dataset/EventLogs/Road_Traffic_Fines` | `.xes.gz`, 3,5 MB | test finale, usato una sola volta | scaricato, non convertito |
+
+I file `DATA*.xml` delle pagine 4TU non sono stati scaricati: per BPI 2015 sono
+copie identiche degli XES, per gli altri sono solo metadati (riportati in
+`SOURCE.json`).
 
 Taillard e Adams del repository TU/e sono le stesse istanze già presenti in
 JSPLIB: per la valutazione bastano JSPLIB e Demirkol.
