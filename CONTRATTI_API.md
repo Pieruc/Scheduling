@@ -60,28 +60,19 @@ Documento di riferimento per le interfacce tra i blocchi dell'architettura
 | 422 | Input sintatticamente valido ma inconsistente |
 | 503 | Servizio AI non disponibile e nessun fallback possibile |
 
-### Stato dell'implementazione (26/11/2026)
+### Stato dell'implementazione (27/11/2026)
 
 | Parte | Stato |
 |-------|-------|
 | A.1 | Fatto (`fullName` e `department` nel login inclusi) |
 | A.2 | Fatto: risorse (con `costPerHour` e `unavailability`), calendari, competenze e profili anche in scrittura |
 | A.3 | Fatto (codice doppio = 422 con path, modifica di una commessa non `OPEN` = 409) |
-| A.4 | Fatto, ripianificazione compresa; interpretazione a regole, senza LLM; `scope` salvato ma senza effetto sul calcolo |
+| A.4 | Fatto, ripianificazione compresa; interpretazione a regole, senza LLM; `scope` salvato ma senza effetto sul calcolo. Dal 27/11: commesse `PLANNED` ammesse se la richiesta copre tutto il loro piano approvato (422 `PLAN_NOT_COVERED`, `ORDER_IN_EXECUTION`; all'approvazione 409 `PLAN_IN_EXECUTION`); la ripianificazione parte da adesso e il suo fermo si cancella se fallisce |
 | A.5 | Fatto. La versione modificata ha un id `PLAN-xxxx` normale e `parentPlanId` |
 | A.6 | Fatto. Avvisi ricavati da segnalazioni, richieste da rivedere e manutenzioni |
 | A.7 | Fatto (sola lettura); `policy` e `context` null finché la pipeline non pubblica un modello |
 | A.8 | Fatto: `PLAN_GENERATED`, `DECISION`, `RESCHEDULE`, `FALLBACK_USED` (più `AI_UNAVAILABLE`) |
-| B | Servizio FastAPI in `src/ai` (`p06_ai.service`): `/optimize`, `/validate`, `/health`. Finché M1 e M2 non sono addestrati risponde `FALLBACK` con la regola migliore secondo i pesi |
-
--------|-------|
-| A.1 | Fatto (`fullName` e `department` nel login inclusi) |
-| A.2 | Risorse complete (con `costPerHour` e `unavailability`); competenze, calendari e profili solo in lettura |
-| A.3 | Fatto (codice doppio = 422 con path, modifica di una commessa non `OPEN` = 409) |
-| A.4 | Fatto tranne `POST /plans/{id}/reschedule`; interpretazione a regole, senza LLM |
-| A.5 | Fatto. La versione modificata ha un id `PLAN-xxxx` normale e `parentPlanId` |
-| A.6, A.7, A.8 | Da fare (le voci di audit si scrivono già) |
-| B | Servizio FastAPI in `src/ai` (`p06_ai.service`): `/optimize`, `/validate`, `/health`. Finché M1 e M2 non sono addestrati risponde `FALLBACK` con la regola migliore secondo i pesi |
+| B | Servizio FastAPI in `code/ai` (`dispatcher.service`): `/optimize`, `/validate`, `/health`. Finché M1 e M2 non sono addestrati risponde `FALLBACK` con la regola migliore secondo i pesi |
 
 ---
 
@@ -93,7 +84,7 @@ Base URL: `/api/v1`. Tutte le chiamate (tranne login, refresh e registrazione) r
 > **v1.1 (25/11/2026).** Le richieste del frontend (prima elencate in §8 di
 > `FRONTEND_STRUTTURA.md`) sono entrate nel contratto: sono quello che serve al progetto.
 > Le parti nuove sono segnate *(v1.1)*. Riferimento di dettaglio per i campi: i tipi
-> TypeScript in `src/frontend/src/api/types/` e i dati finti in `src/frontend/src/mocks/`,
+> TypeScript in `code/frontend/src/api/types/` e i dati finti in `code/frontend/src/mocks/`,
 > che il frontend usa finché l'endpoint vero non c'è.
 
 Stato dell'implementazione: vedi la tabella prima di questa sezione.

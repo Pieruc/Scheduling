@@ -1,0 +1,269 @@
+# P06 – Parte AI (Python)
+
+Codice Python della parte AI: schema comune delle istanze, convertitori dei
+benchmark, generatore di istanze sintetiche, Dispatcher e regole di riferimento
+EDD/ATC, teacher CP-SAT e costruzione del dataset di training. Corrisponde ai
+blocchi *Log & Benchmark Converters*, *Instance Generator*, *M2 Policy +
+Dispatcher / Fallback*, *CP-SAT Teacher* e *Dataset Builder* di
+[Spiegazione_architettura_VPP.txt](../../progetto/UML/Spiegazione_architettura_VPP.txt).
+
+Altri documenti:
+
+- [docs/decisioni.md](docs/decisioni.md): scelte di progetto e differenze dal contratto
+- [docs/esperimenti.md](docs/esperimenti.md): registro di prove e risultati
+
+## Stato (23 novembre 2026)
+
+| Componente | Task del Gantt | Stato |
+|---|---|---|
+| Schema istanze e validatore | 3 – ProblemSpec v1 | fatto (con differenze dal contratto, vedi decisioni) |
+| Convertitore FJSP (`.fjs`) | 7 – Generatore e convertitori | fatto, 337 istanze |
+| Convertitore JSP (JSPLIB, Demirkol) | 7 | fatto, 242 istanze |
+| Convertitori PSPLIB, MSLIB | 7 | da fare: serve un'estensione dello schema |
+| Generatore FACTORY e PA | 7 | fatto |
+| Taratura del generatore | 7 | fatto per FACTORY; PA non tarato |
+| Dispatcher | 8 – Dispatcher e baseline | fatto |
+| Regole EDD e ATC | 8 | fatte |
+| Verifica di ammissibilità dei piani | 8 | fatta |
+| Valutazione delle baseline | 8 | fatta |
+| Teacher CP-SAT | CP-SAT teacher | fatto |
+| Costruzione del dataset (stati, candidati, etichette, split) | Dataset construction | fatta, versione v1 |
+| Feature della policy M2 | Dataset construction | fatte, 23 feature |
+| Servizio HTTP del contratto B (`/optimize`, `/validate`, `/health`) | 12 – FastAPI AI service | primo passo (25/11): fallback EDD/ATC finché M2 non c'è |
+
+## Installazione
+
+Serve Python 3.11 o successivo. Da questa cartella (`Scheduling/code/ai`):
+
+```bash
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+Per il training di M1 e M2 servono anche LightGBM e scikit-learn (extra `train`,
+non necessario al servizio):
+
+```bash
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,train]"
+```
+
+Su macOS LightGBM ha bisogno di OpenMP: `brew install libomp`.
+
+Per la policy M2 come rete a grafo servono PyTorch e PyTorch Geometric (extra
+`gnn`). Usare Python 3.11–3.13: le versioni più nuove possono non avere ancora
+PyTorch.
+
+```bash
+.venv/bin/python -m pip install -e ".[dev,train,gnn]"
+```
+
+Tutti i comandi seguenti si lanciano da `Scheduling/code/ai`. Su Windows si usa
+`.\.venv\Scripts\python.exe`; altrove `.venv/bin/python`.
+
+## Struttura
+
+Tre pacchetti Python, uno per cartella, installati insieme da `pyproject.toml` (un solo venv).
+`m1` e `m2` usano `dispatcher`; `dispatcher` non dipende da loro.
+
+```
+code/ai/
+├── pyproject.toml
+├── docs/                   decisioni ed esperimenti
+├── dispatcher/             nucleo: tutto ciò che serve a costruire un piano
+│   ├── schema.py           Unified Instance Schema (contratto D), modelli Pydantic
+│   ├── validation.py       controlli di consistenza (codici di errore del contratto B.1)
+│   ├── simulator.py        il Dispatcher: costruisce il piano passo per passo
+│   ├── rules.py            regole EDD e ATC
+│   ├── checker.py          verifica di ammissibilità di un piano
+│   ├── plan.py             PlanResult (contratto B.2) e calcolo dei KPI
+│   ├── objective.py        costo composto (makespan, ritardo pesato, setup)
+│   ├── baselines.py        valutazione di EDD e ATC su una cartella di istanze
+│   ├── generator.py        generatore di istanze, profili FACTORY e PA
+│   ├── calibration.py      taratura di un profilo su istanze convertite
+│   ├── converters/         benchmark FJSP (.fjs) e JSP (JSPLIB, Demirkol)
+│   ├── service.py          servizio HTTP del contratto B (FastAPI)
+│   ├── testing.py          funzioni per costruire piccole istanze nei test
+│   └── tests/
+├── m1/                     modello di contesto (durate e setup stimati): da fare
+└── m2/                     policy del Dispatcher
+    ├── features.py         feature dei candidati, uguali in training e inferenza
+    ├── teacher.py          teacher CP-SAT (OR-Tools), solo offline
+    ├── dataset.py          Dataset Builder: etichette per imitazione e split
+    └── tests/
+```
+
+I dati prodotti (istanze generate, soluzioni del teacher, dataset) stanno in
+[`dati/`](../../dati/README.md) nella radice della repo, esclusa da git.
+
+## Dati
+
+I dataset grezzi stanno fuori dalla repo, nella cartella `Dataset` accanto a
+`Scheduling`. I test che li usano vengono saltati se la cartella non c'è
+(percorso modificabile con la variabile `P06_DATASET_DIR`).
+
+| Dataset | Cartella | Istanze | Licenza | Stato |
+|---|---|---|---|---|
+| TU/e Job Shop Benchmark (FJSP, JSP, ...) | `Dataset/Job_Shop_Scheduling_Benchmark_Environments_and_Instances` | 337 FJSP + 165 JSP usati | MIT | convertito |
+| JSPLIB | `Dataset/JSPLIB` | 162 | non trovata | convertito |
+| PSPLIB j30, j60, j90, j120 (modo singolo) | `Dataset/PSPLIB` | 480 + 480 + 480 + 600 | non verificata | scaricato, non convertito |
+| MSLIB v2.2, set 1–5 | `Dataset/MSLIB/MSLIB_v2_2` | 13.200 + 18.002 + 23.760 + 10.000 + 78 | uso per ricerca, citare Snauwaert & Vanhoucke (EJOR 2023); nessun testo di licenza trovato | scaricato, non convertito |
+
+Log di eventi per M1, da 4TU.ResearchData, tutti con licenza 4TU General Terms of
+Use (da dichiarare nel deliverable 3). Ogni cartella ha un `SOURCE.json` con DOI,
+pagina e file.
+
+| Log | Cartella | File | Ruolo (documento "Dataset per M1 e M2") | Stato |
+|---|---|---|---|---|
+| Production Analysis with Process Mining Technology (Levy, 2014) | `Dataset/EventLogs/Production_Analysis_Levy2014` | `data.zip`, 1,4 MB | fabbrica: training (primo ~70% degli ordini) e validazione | scaricato, non convertito |
+| BPI Challenge 2015, comuni 1–4 | `Dataset/EventLogs/BPIC15_1` … `BPIC15_4` | XES, 34–47 MB ciascuno | PA: training | scaricato, non convertito |
+| BPI Challenge 2015, comune 5 | `Dataset/EventLogs/BPIC15_5` | XES, 46 MB | PA: validazione (ente mai visto) | scaricato, non convertito |
+| BPI Challenge 2017 | `Dataset/EventLogs/BPIC17` | `.xes.gz`, 30 MB | servizi: training (1° semestre 2016) e validazione (2°) | scaricato, non convertito |
+| Road Traffic Fine Management Process | `Dataset/EventLogs/Road_Traffic_Fines` | `.xes.gz`, 3,5 MB | test finale, usato una sola volta | scaricato, non convertito |
+
+I file `DATA*.xml` delle pagine 4TU non sono stati scaricati: per BPI 2015 sono
+copie identiche degli XES, per gli altri sono solo metadati (riportati in
+`SOURCE.json`).
+
+Taillard e Adams del repository TU/e sono le stesse istanze già presenti in
+JSPLIB: per la valutazione bastano JSPLIB e Demirkol.
+
+## Comandi
+
+### Convertire i benchmark
+
+```bash
+# FJSP: tutte le sottocartelle (brandimarte, hurink/edata, ...)
+.\.venv\Scripts\python.exe -m dispatcher.converters.fjsp "..\..\..\Dataset\Job_Shop_Scheduling_Benchmark_Environments_and_Instances\data\fjsp" ..\..\dati\converted --license MIT
+
+# JSPLIB, con ottimi e bound noti
+.\.venv\Scripts\python.exe -m dispatcher.converters.jsp ..\..\..\Dataset\JSPLIB\instances ..\..\dati\converted --dataset JSPLIB --metadata ..\..\..\Dataset\JSPLIB\instances.json
+
+# Demirkol
+.\.venv\Scripts\python.exe -m dispatcher.converters.jsp "..\..\..\Dataset\Job_Shop_Scheduling_Benchmark_Environments_and_Instances\data\jsp\demirkol" ..\..\dati\converted --license MIT
+```
+
+Output: `../../dati/converted/<dataset>/<istanza>.json`. Il comando stampa quante
+istanze ha convertito e quanti errori; i file non validi non vengono scritti.
+
+### Generare istanze
+
+```bash
+.\.venv\Scripts\python.exe -m dispatcher.generator --profile FACTORY --count 200 --seed 0 --out ..\..\dati\generated
+.\.venv\Scripts\python.exe -m dispatcher.generator --profile PA --count 200 --seed 0 --out ..\..\dati\generated
+```
+
+Output: `../../dati/generated/<PROFILO>/seed-<n>.json`. Lo stesso profilo e lo stesso
+seed producono sempre lo stesso file. `--seed` è il primo seed.
+
+### Tarare un profilo
+
+```bash
+.\.venv\Scripts\python.exe -m dispatcher.calibration ..\..\dati\converted\brandimarte --profile FACTORY --out ..\..\dati\factory_brandimarte.json
+.\.venv\Scripts\python.exe -m dispatcher.generator --profile-file ..\..\dati\factory_brandimarte.json --count 100 --out ..\..\dati\generated
+```
+
+La taratura restringe dimensioni, flessibilità e durate al 5°–95° percentile
+delle istanze lette; scadenze, pesi e setup restano quelli del profilo di partenza.
+
+### Valutare EDD e ATC
+
+```bash
+.\.venv\Scripts\python.exe -m dispatcher.baselines ..\..\dati\converted --csv ..\..\dati\baselines_converted.csv
+.\.venv\Scripts\python.exe -m dispatcher.baselines ..\..\dati\generated --csv ..\..\dati\baselines_generated.csv --atc-k 2
+```
+
+Stampa un riassunto per dataset e regola (istanze non risolte, gap medio dal
+miglior valore noto, ritardo pesato medio, tempo); il CSV ha una riga per
+istanza e regola.
+
+### Risolvere le istanze con il teacher CP-SAT
+
+```bash
+.\.venv\Scripts\python.exe -m m2.teacher ..\..\dati\generated --out ..\..\dati\teacher --time-limit 10 --workers 8
+```
+
+Output: `../../dati/teacher/<PROFILO>/seed-<n>.json`, una `TeacherSolution` per
+istanza (piano, costo, lower bound, gap, costo delle regole, parametri). Le
+istanze che hanno già una soluzione vengono saltate (`--overwrite` per
+rifarle), quindi il comando si può interrompere e riprendere. Con 10 s per
+istanza le 400 istanze generate richiedono circa un'ora. Funziona anche sui
+benchmark (`..\..\dati\converted\JSPLIB`): utile per controllare gli ottimi noti.
+
+### Costruire il dataset per la policy
+
+```bash
+.\.venv\Scripts\python.exe -m m2.dataset --instances ..\..\dati\generated --teacher ..\..\dati\teacher --out ..\..\dati\datasets --version v1
+```
+
+Output in `../../dati/datasets/v1/`: `train.csv`, `val.csv`, `test.csv` (una riga per
+candidato, colonne `instance`, `step`, `label`, `teacher_rank` e le feature) e
+`manifest.json` (feature, split, conteggi, hash dei file, costo del teacher e
+del piano rigiocato per ogni istanza). Opzioni: `--max-gap 0.2` scarta le
+soluzioni del teacher con gap più alto, `--split 0.7 0.15 0.15`,
+`--split-seed`. Per leggere un file un passo alla volta:
+`m2.dataset.iter_groups(path)`.
+
+### Usare i moduli da Python
+
+```python
+from pathlib import Path
+from dispatcher.schema import Instance
+from dispatcher.generator import FACTORY, generate_instance
+from dispatcher.rules import solve_atc
+from dispatcher.checker import check_plan
+
+inst = Instance.model_validate_json(Path("../../dati/converted/brandimarte/Mk01.json").read_text("utf-8"))
+inst = generate_instance(FACTORY, seed=42)
+
+result = solve_atc(inst)                       # PlanResult (contratto B.2)
+print(result.status, result.kpis)
+print(check_plan(inst, result.assignments))    # [] = piano ammissibile
+```
+
+Per scegliere le mosse con un decisore diverso (la futura policy M2):
+
+```python
+from dispatcher.simulator import Dispatcher
+
+disp = Dispatcher(inst)
+while not disp.done:
+    candidates = disp.candidates()    # mosse lecite del passo corrente
+    disp.apply(candidates[0])         # qui sceglie la policy
+```
+
+## Test
+
+```bash
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+I test stanno accanto al codice: `dispatcher/tests/` e `m2/tests/`. Si lanciano tutti da
+`code/ai`; per un solo pacchetto: `pytest m2/tests`.
+
+Al 23 novembre: 97 test, tutti passati (circa 3 minuti). Comprendono la conversione di tutti i
+file reali, la verifica di ammissibilità dei piani su benchmark e istanze
+generate, e un controllo che nessun makespan scenda sotto i limiti noti di JSPLIB.
+
+Al 7 dicembre, dopo la divisione in tre pacchetti: 108 test. Senza la cartella `Dataset` 6 sono
+saltati. `m2/tests/test_teacher.py::test_never_worse_than_dispatching_rules[PA]` fallisce circa
+una volta su tre: il lower bound di CP-SAT supera il costo del piano, probabilmente per i
+coefficienti interi dell'obiettivo (`teacher.py`, `SCALE`) e per i risultati non ripetibili con più
+thread. Il problema c'era già prima dello spostamento.
+
+## Servizio HTTP (contratto B)
+
+`dispatcher/service.py` espone `/optimize`, `/validate` e `/health` per il backend. Finché la
+policy M2 non è addestrata, `/optimize` risponde `status = FALLBACK`: prova EDD e ATC (con
+k = 0,5 / 1 / 2 / 4) e restituisce il piano col costo composto più basso secondo gli
+`objective_weights` della richiesta. Le durate nulle sono stimate con la media degli altri modi
+dell'attività (o 60 minuti) e compaiono in `context_adjustments` con `source = DEFAULT_ESTIMATE`.
+`options.solver` (`ATC` | `EDD`) è un'estensione del contratto per chiedere una regola precisa:
+il backend la usa per le baseline mostrate accanto ai tre piani.
+
+```bash
+pip install -e ".[dev,service]"
+uvicorn dispatcher.service:app --port 8000           # documentazione su http://localhost:8000/docs
+```
+
+Con la variabile `FLOWSYNC_AI_SERVICE_KEY` impostata, ogni chiamata deve avere l'header
+`X-Service-Key` uguale (`/health` resta libero). Test: `dispatcher/tests/test_service.py`.

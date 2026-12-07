@@ -3,22 +3,28 @@
 *.vpp.lck*
 .*
 
-#python (cartella ai)
+#file di blocco di Office (PowerPoint, Word, Excel aperti)
+~$*
+
+#python (cartella code/ai)
 __pycache__/
 *.egg-info/
-src/ai/data/
+
+#dati prodotti e scaricati: fuori da git, tranne il LEGGIMI
+dati/*
+!dati/README.md
 
 #frontend: i file di configurazione che iniziano con "." vanno tracciati
-!src/frontend/**/.gitignore
-!src/frontend/**/.gitkeep
-!src/frontend/.oxlintrc.json
-!src/frontend/.prettierrc.json
-!src/frontend/.prettierignore
-!src/frontend/.env.development
+!code/frontend/**/.gitignore
+!code/frontend/**/.gitkeep
+!code/frontend/.oxlintrc.json
+!code/frontend/.prettierrc.json
+!code/frontend/.prettierignore
+!code/frontend/.env.development
 
 #backend (Maven)
-src/backend/target/
+code/backend/target/
 
 #backend: segreti locali fuori da git, il modello sì
-src/backend/.env
-!src/backend/.env.example
+code/backend/.env
+!code/backend/.env.example

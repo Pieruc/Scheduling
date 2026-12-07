@@ -48,18 +48,32 @@ della pubblica amministrazione (pratiche tra uffici) o un progetto (RCPSP), camb
 | **AI** | Schema delle istanze, convertitori dei benchmark (579 istanze), generatore FACTORY/PA, dispatcher, regole EDD/ATC, verifica di ammissibilità, teacher CP-SAT, dataset con 23 feature | Addestramento di M2 (pilota contro ATC) e di M1, servizio FastAPI, lettura della richiesta a parole (LLM) |
 | **Integrazione** | Contratti concordati; il frontend lavora sugli stessi formati | Docker Compose di tutto il sistema, prove end-to-end |
 
+## Struttura della repo
+
+```
+Scheduling/
+├── README.md, CONTRATTI_API.md
+├── teoria/        Tesi/ (relazione LaTeX), ManualeUtente/
+├── progetto/      GANTT/, UML/ (Visual Paradigm), FE_Mockups/, Presentazione/, immagini/, note/
+├── code/
+│   ├── ai/        dispatcher/ (nucleo, regole, servizio), m1/ (contesto), m2/ (policy)
+│   ├── backend/   Spring Boot, MySQL
+│   └── frontend/  React, Vite
+└── dati/          istanze, soluzioni del teacher, dataset (fuori da git)
+```
+
 ## Avvio
 
 **Frontend** (Node.js 22): parte con il backend finto, non serve altro.
 
 ```bash
-cd src/frontend
+cd code/frontend
 npm install
 npm run dev          # http://localhost:5173
 ```
 
 Per usare il backend vero (le chiamate a `/api` vanno già a `localhost:8080`) creare
-`src/frontend/.env.development.local`, che non si versiona:
+`code/frontend/.env.development.local`, che non si versiona:
 
 ```bash
 VITE_REAL_AREAS=all     # oppure solo alcune: auth,config,orders,planning,operator,models,audit
@@ -72,18 +86,18 @@ password `demo`), ma i campi non si possono lasciare vuoti.
 **Backend** (Java 21, Maven, Docker Desktop acceso): il profilo `dev` avvia anche MySQL.
 
 ```bash
-cd src/backend
+cd code/backend
 cp .env.example .env         # mettere un JWT_SECRET (es. openssl rand -base64 48)
 mvn spring-boot:run -Pdev    # http://localhost:8080, Swagger su /swagger-ui.html
 ```
 
 Se la porta 3306 è già occupata (es. da XAMPP), in `.env` mettere `DB_PORT=3307`.
 
-**AI** (Python 3.11+): vedi [`src/ai/README.md`](src/ai/README.md) per convertitori, generatore,
+**AI** (Python 3.11+): vedi [`code/ai/README.md`](code/ai/README.md) per convertitori, generatore,
 baseline e dataset.
 
 ```bash
-cd src/ai
+cd code/ai
 python -m venv .venv && .venv/bin/python -m pip install -e ".[dev]"
 .venv/bin/python -m pytest
 ```
@@ -105,15 +119,15 @@ Password: `demo`. Con il backend finto del frontend si entra anche lasciando i c
 
 | Documento | Contenuto |
 |---|---|
-| [`Tesi/`](Tesi/) | Relazione in LaTeX (inglese), scritta mentre il progetto va avanti: ogni capitolo dice cosa è fatto. I capitoli *User guide* e *Developer guide* sono il manuale d'uso e la guida per chi sviluppa ed estende FlowSync |
+| [`teoria/Tesi/`](teoria/Tesi/) | Relazione in LaTeX (inglese), scritta mentre il progetto va avanti: ogni capitolo dice cosa è fatto. I capitoli *User guide* e *Developer guide* sono il manuale d'uso e la guida per chi sviluppa ed estende FlowSync |
 | [`CONTRATTI_API.md`](CONTRATTI_API.md) | Contratti tra frontend, backend, AI e pipeline |
-| [`Spiegazione_architettura_VPP.txt`](Spiegazione_architettura_VPP.txt) | Spiegazione del diagramma dei componenti (Visual Paradigm) |
-| [`FRONTEND_STRUTTURA.md`](FRONTEND_STRUTTURA.md) | Struttura e scelte del frontend |
-| [`src/backend/README.md`](src/backend/README.md) | Database, migrazioni, endpoint, test del backend |
-| [`src/ai/README.md`](src/ai/README.md), [`src/ai/docs/`](src/ai/docs/) | Parte AI: stato, comandi, decisioni, esperimenti |
-| [`FE_Mockups/`](FE_Mockups/) | Mockup HTML delle schermate (v2) |
-| [`GANTT/`](GANTT/) | Piano di progetto (versioni del diagramma di Gantt, indicativo) |
-| `ProductionSchedulingOptimization.vpp`, `FlowSync_SequenceDiagrams_VP.xml` | Modelli UML (Visual Paradigm) |
+| [`progetto/UML/Spiegazione_architettura_VPP.txt`](progetto/UML/Spiegazione_architettura_VPP.txt) | Spiegazione del diagramma dei componenti (Visual Paradigm) |
+| [`code/frontend/FRONTEND_STRUTTURA.md`](code/frontend/FRONTEND_STRUTTURA.md) | Struttura e scelte del frontend |
+| [`code/backend/README.md`](code/backend/README.md) | Database, migrazioni, endpoint, test del backend |
+| [`code/ai/README.md`](code/ai/README.md), [`code/ai/docs/`](code/ai/docs/) | Parte AI: stato, comandi, decisioni, esperimenti |
+| [`progetto/FE_Mockups/`](progetto/FE_Mockups/) | Mockup HTML delle schermate (v2) |
+| [`progetto/GANTT/`](progetto/GANTT/) | Piano di progetto (versioni del diagramma di Gantt, indicativo) |
+| `progetto/UML/` (`ProductionSchedulingOptimization.vpp`, `FlowSync_SequenceDiagrams_VP.xml`) | Modelli UML (Visual Paradigm) |
 
 Si lavora direttamente su `main`; i messaggi di commit iniziano con l'area toccata
 (`frontend:`, `AI:`, `thesis:`, …).

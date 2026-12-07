@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "p06-ai"
+version = "0.1.0"
+description = "FlowSync AI - dispatcher (nucleo, regole, servizio), M1 (contesto), M2 (policy)"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.6,<3", "ortools>=9.10,<10"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+# servizio HTTP del contratto B (dispatcher.service): uvicorn dispatcher.service:app --port 8000
+service = ["fastapi>=0.110", "uvicorn>=0.29"]
+# training offline di M1 e M2 (LambdaMART, baseline lineare, metriche)
+train = ["lightgbm>=4.3,<5", "scikit-learn>=1.4,<2"]
+# policy M2 come rete a grafo (GNN): PyTorch e PyTorch Geometric, solo per il training e la policy
+gnn = ["torch>=2.4,<3", "torch_geometric>=2.5,<3"]
+
+# tre pacchetti, uno per cartella: dispatcher (nucleo), m1 (contesto), m2 (policy)
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dispatcher*", "m1*", "m2*"]
+exclude = ["*.tests", "*.tests.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["dispatcher/tests", "m2/tests"]
+# i test di cartelle diverse possono avere lo stesso nome di file
+addopts = "--import-mode=importlib"
