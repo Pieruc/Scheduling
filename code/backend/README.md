@@ -75,10 +75,19 @@ erDiagram
 | `db/seed/V101__profiles_contract_shape.sql` | Solo `dev`: profili FACTORY, PA, PROJECT nel formato del contratto |
 | `db/seed/V102__frontend_demo_users.sql` | Solo profilo `dev`: utenti demo rinominati come nel frontend, password `demo` |
 | `db/seed/V103__resource_costs.sql` | Solo `dev`: costo orario delle risorse dell'officina |
-| `db/seed/V104__planning_demo.sql` | Solo `dev`: grafi di C-102…C-104, scadenze spostate a partire dal giorno in cui si applica, fermo della CNC 2 il martedì della settimana dopo, setup acciaio
-| `db/seed/V105__machine_skills.sql` | Solo `dev`: competenze delle macchine (saldatrici, frese, cabina di verniciatura), così l'operatore vede le sue attività; reparto dell'operatore/inox |
+| `db/seed/V104__planning_demo.sql` | Solo `dev`: grafi di C-102…C-104, scadenze spostate a partire dal giorno in cui si applica, fermo della CNC 2 il martedì della settimana dopo, setup acciaio/inox |
+| `db/seed/V105__machine_skills.sql` | Solo `dev`: competenze delle macchine (saldatrici, frese, cabina di verniciatura), così l'operatore vede le sue attività; reparto dell'operatore |
+| `db/seed/V106__demo_scenario.sql` | Solo `dev`: scenario della demo (commesse C-105…C-110, scadenze di C-101…C-103 e fermo della CNC 2 nella settimana dopo quella in cui si applica) e versione ACTIVE della policy M2 `m2-lgbm-1.0.0` |
 
 Gli utenti demo (`amministratore`, `pianificatore`, `operatore`, allineati al frontend) hanno password `demo`, da usare solo in sviluppo. I nomi e la password sono impostati da `db/seed/V102__frontend_demo_users.sql`.
+
+**Scenario della demo (seed V106).** Con il servizio AI avviato con la policy (`FLOWSYNC_POLICY_MODEL`, vedi
+`code/ai/README.md`), la richiesta «Pianifica C-101…C-103 e C-105…C-110 per la prossima settimana» dà tre piani della
+policy (Economico diverso da Bilanciato e Rapido, che coincidono) migliori delle regole: in ritardo solo C-108 e
+C-110, a priorità bassa, contro 3 commesse con ATC e 5 con EDD. Le date dipendono dal giorno in cui il seed si
+applica: per la demo ricreare il DB (`docker compose down -v`) nella settimana prima. Il testo non deve parlare di
+scadenze o ritardi: l'interpretazione porterebbe la puntualità a 9 e i tre piani diventerebbero uguali. Come è
+stato costruito, come rifarlo e la prova generale nel frontend: `progetto/note/scenario_demo.md`.
 
 ## Entità JPA incluse
 

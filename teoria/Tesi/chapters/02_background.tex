@@ -241,6 +241,14 @@ expert, and at run time, after a mistake, it can reach states that it has never 
 query the expert again on the states visited by the learner, such as DAgger~\cite{ross2011dagger},
 address this problem.
 
+When at each step the expert picks one move among a set of candidates, behaviour cloning can
+also be cast as \emph{learning to rank}: the candidates of a step form a query, the move of the
+expert is the relevant item, and the model learns a score such that the relevant item comes
+first. LambdaMART~\cite{burges2010lambdamart}, an ensemble of gradient-boosted regression trees
+trained with a ranking objective, is a common choice for this task and is available in libraries
+such as LightGBM~\cite{ke2017lightgbm}. Unlike a graph neural network, such a model sees each
+candidate through a fixed vector of hand-designed features.
+
 FlowSync follows the imitation approach, with a specific choice of the expert: CP-SAT solves
 synthetic instances offline, and the decisions that lead to the best schedule found are the
 labels. The model will be limited by the quality of the teacher, but in exchange it needs no
@@ -298,8 +306,9 @@ is implemented.
     Method & Role in FlowSync & State on \statusdate \\
     \midrule
     CP-SAT & teacher: produces the labelled schedules, offline & implemented \\
-    EDD, ATC & baselines; fallback when the model fails & implemented as baselines \\
-    Neural dispatching policy & optimisation engine, online & dataset ready, model to train \\
+    EDD, ATC & baselines; alternatives to the policy in the AI service, and fallback when it fails & implemented \\
+    Learning to rank (LambdaMART) & pilot of the policy M2, online & trained, used by the AI service \\
+    Neural dispatching policy & optimisation engine, online & to do \\
     Quantile regression & estimate of durations and setups & to do \\
     LLM & translation of the request into a ProblemSpec, validated & to do \\
     \bottomrule

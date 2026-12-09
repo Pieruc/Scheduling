@@ -5,9 +5,10 @@ The project started on 26 October 2026 and ends with the delivery on 10 February
 The work is organised in five groups of activities and five milestones, shown in the Gantt chart
 of Figure~\ref{fig:gantt}.
 
-\status{Milestone M0 (validation with the supervisor) is passed. The next one is M1 on 11
-December, the comparison of the first trained policy with the ATC rule. The progress of each lane
-is in Section~\ref{sec:progress}. The dates of the chart are indicative.}
+\status{Milestone M0 (validation with the supervisor) is passed. For milestone M1 (18 December,
+together with a demonstration of the system) the pilot policy was evaluated on 7 December with the criterion fixed in advance, and it meets
+it; the go/no-go decision is taken at the milestone. The progress of each lane is in
+Section~\ref{sec:progress}. The dates of the chart are indicative.}
 
 \begin{figure}[htpb]
   \centering
@@ -43,7 +44,8 @@ is in Section~\ref{sec:progress}. The dates of the chart are indicative.}
     \textbf{Milestone} & \textbf{Date} & \textbf{Goal} \\
     \midrule
     M0 & 6 Nov 2026  & Validation of the project with the supervisor \\
-    M1 & 11 Dec 2026 & Pilot outcome: does the first model beat ATC? (go / no-go) \\
+    M1 & 18 Dec 2026 & Pilot outcome: does the first model beat ATC? (go / no-go), and a
+                       demonstration of the system \\
     M2 & 23 Dec 2026 & Minimal end-to-end system \\
     M3 & 29 Jan 2027 & Feature freeze \\
     M4 & 10 Feb 2027 & Delivery \\
@@ -134,10 +136,40 @@ through the training of the pilot policy, whose outcome decides milestone M1, an
 integration of the frontend with the real backend, both needed for the minimal end-to-end
 system of milestone M2.
 
+\paragraph{Update on 7 December 2026.} The table above is the state of 26 November; since then:
+\begin{itemize}
+  \item \emph{AI}: an evaluation bench for the policy, a pilot of M2 (a ranking model trained by
+        imitation of the teacher, Section~\ref{sec:m2-pilot}) and its integration in the AI
+        service, which returns the cheapest plan among those of the policy and of the rules
+        (Section~\ref{sec:portfolio}). The service with the published model was checked end to
+        end with the real backend (Section~\ref{sec:impl-integration}). The code of the AI was
+        split into three packages and the repository reorganised. Still to do: M1, the graph
+        neural network for M2 and DAgger.
+  \item \emph{Frontend}: the four areas of the interface were checked against the real backend
+        (27 November).
+  \item \emph{Backend}: the container of the database is started and stopped with the
+        application; the corrections that followed the checks of the frontend are not described
+        in this document yet.
+\end{itemize}
+The training of the pilot, planned until 11 December, is therefore complete before the
+milestone. The critical path now goes through the context model M1 and through the remaining
+integration work of milestone M2.
+
 \paragraph{Milestones.} The outcome of each milestone is recorded here when it is reached.
 \begin{itemize}
   \item \textbf{M0, 6 November 2026}: passed. The supervisor validated the project, its scope and
         the plan of Figure~\ref{fig:gantt}.
+  \item \textbf{M1, 18 December 2026} (moved from 11 December, and combined with a demonstration
+        of the system): pilot outcome. The go criterion was fixed on 7 December,
+        before the policy was evaluated: on the test set the pilot must (a) produce no infeasible
+        plan, (b) cost less than the best dispatching rule on average (geometric mean of the
+        cost ratios) and (c) be cheaper than the best rule on more than half of the instances.
+        The best rule is the cheapest of EDD and ATC with four values of its parameter, i.e.\ the
+        plan that the AI service returned before the policy existed, a stricter threshold than ATC
+        alone. On the 49 test instances the pilot produces no infeasible plan, costs 11.4\% less
+        than the best rule and is cheaper on 75.5\% of the instances
+        (Section~\ref{sec:eval-m1}): the criterion is met. The decision is recorded here after
+        the milestone.
 \end{itemize}
-% TODO: outcome of M1 (11 Dec 2026, pilot go / no-go), M2 (23 Dec 2026, minimal end-to-end
+% TODO: decision taken at M1 and outcome of the demo (18 Dec 2026), outcome of M2 (23 Dec 2026, minimal end-to-end
 % system), M3 (29 Jan 2027, feature freeze), M4 (10 Feb 2027, delivery), and any change to the plan.

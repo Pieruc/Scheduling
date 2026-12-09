@@ -9,6 +9,9 @@ Dati prodotti e scaricati per la parte AI. Tutto il contenuto di questa cartella
 | `generated/<PROFILO>/seed-<n>.json` | istanze sintetiche FACTORY e PA | `python -m dispatcher.generator` |
 | `teacher/<PROFILO>/seed-<n>.json` | soluzioni CP-SAT delle istanze generate | `python -m m2.teacher` |
 | `datasets/<versione>/` | dataset per la policy M2 (`train.csv`, `val.csv`, `test.csv`, `manifest.json`) | `python -m m2.dataset` |
+| `modelli/m2-lgbm/<nome>/` | modelli LightGBM della policy (`model.txt`, `meta.json`); `sweep/` con la griglia e `sweep.json` | `python -m m2.ranker` |
+| `modelli/pubblicati/m2-lgbm-<versione>/` | policy pubblicate per il servizio (`FLOWSYNC_POLICY_MODEL`): modello, `meta.json` con il caricatore, record e INSERT del contratto C | `python -m m2.ranker publish` |
+| `valutazioni/` | risultati del banco di valutazione (CSV per istanza, JSON con le metriche) | `python -m m2.evaluate` |
 | `converted/<dataset>/` | benchmark convertiti nello schema delle istanze | `python -m dispatcher.converters.fjsp`, `...jsp` |
 
 I dataset grezzi dei benchmark (cartella `Dataset/`) restano accanto alla repo, fuori da

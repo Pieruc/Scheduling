@@ -363,7 +363,10 @@ class PlanningApiTest extends AbstractApiTest {
         mvc.perform(get("/api/v1/models/status").header(AUTH, bearer("pianificatore")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.aiServiceUp").value(true))
-                .andExpect(jsonPath("$.confidenceThreshold").value(0.6));
+                .andExpect(jsonPath("$.cpSatAvailable").doesNotExist())
+                .andExpect(jsonPath("$.confidenceThreshold").doesNotExist())
+                .andExpect(jsonPath("$.plansBySolver.CP_SAT").doesNotExist())
+                .andExpect(jsonPath("$.plansBySolver.POLICY").isNumber());
         mvc.perform(get("/api/v1/models/active").header(AUTH, bearer("operatore")))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/kpis").param("from", "2027-01-01T00:00:00Z").param("to", "2027-02-01T00:00:00Z")

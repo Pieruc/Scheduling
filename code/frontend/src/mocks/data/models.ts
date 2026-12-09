@@ -59,8 +59,6 @@ export const modelVersions: ModelVersion[] = [
 
 export const modelsStatus: ModelsStatus = {
   aiServiceUp: true,
-  cpSatAvailable: true,
-  confidenceThreshold: 0.6,
   days: 30,
-  plansBySolver: { POLICY: 39, CP_SAT: 2, ATC: 1, EDD: 0 },
+  plansBySolver: { POLICY: 39, ATC: 3, EDD: 0 },
 }

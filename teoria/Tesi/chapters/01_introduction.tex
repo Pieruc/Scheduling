@@ -168,9 +168,9 @@ FlowSync is developed by a team of three students, each responsible for one area
 
 \begin{itemize}
   \item \textbf{Leonardo Pierucci}: artificial intelligence and data (instance generator,
-        dispatcher and baselines, training of M1 and M2, AI service);
+        dispatcher and baselines, CP-SAT teacher and dataset, context model M1, AI service);
   \item \textbf{Alessio Brutti}: backend and database (Spring Boot, MySQL, Flyway,
-        integration with the AI service);
+        integration with the AI service) and the policy M2 of the dispatcher;
   \item \textbf{Mattia Brizi}: frontend (React, process graph editor, resource Gantt chart,
         dashboard).
 \end{itemize}
@@ -189,14 +189,14 @@ still a design. Things that exist are described in the present tense; things tha
 but not built yet are described as such, and are revised when they are built. Results are
 reported only when they have been measured.
 
-\status{The project started on 26 October 2026 and is in its fifth week; the delivery is planned
-for 10 February 2027. Analysis, architecture and contracts are done. In the AI part, the data
-pipeline is implemented and evaluated (instance schema, benchmark converters, generator,
-dispatcher, EDD and ATC rules, feasibility checker, CP-SAT teacher, training dataset), while the
-models M1 and M2 and the AI service are not built yet. The backend provides the database,
-authentication with registration, master data and orders with their process graph; planning,
-review, execution and audit are still to do. The frontend implements all the screens against a
-mock of the backend and waits for the real endpoints. Table~\ref{tab:progress} gives the
+\status{The project started on 26 October 2026 and is in its seventh week; the delivery is planned
+for 10 February 2027. Analysis, architecture and contracts are done (contracts version 1.2). In the
+AI part, the data pipeline is implemented and evaluated (instance schema, benchmark converters,
+generator, dispatcher, EDD and ATC rules, feasibility checker, CP-SAT teacher, training dataset);
+a pilot of the policy M2 is trained, meets the criterion fixed for milestone M1 and is used by the
+AI service; the context model M1 and the graph neural network for M2 are not built yet. The
+backend implements every endpoint of the public API. The frontend implements all the screens and
+was checked against the real backend, area by area. Chapter~\ref{chap:gantt} gives the
 details.}
 
 \section{Thesis structure}

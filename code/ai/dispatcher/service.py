@@ -1,21 +1,33 @@
 """AI Inference Service (contratto B di CONTRATTI_API.md): ``/optimize``, ``/validate``, ``/health``.
 
 Adattatore HTTP sottile sopra le parti già testate della libreria: schema e validazione,
-Dispatcher, regole EDD e ATC, obiettivo composto. Finché la policy M2 e il modello M1 non sono
-addestrati:
+Dispatcher, regole EDD e ATC, obiettivo composto, portafoglio (``portfolio.py``).
 
-- ``/optimize`` risponde con ``status = FALLBACK`` (``fallback_reason = ERROR``): prova EDD e ATC
-  con alcuni valori di k e restituisce il piano col costo composto più basso secondo gli
-  ``objective_weights`` della richiesta, quindi pesi diversi possono dare piani diversi;
-- le durate mancanti (``duration_min`` nullo) sono stimate con la media degli altri modi della
-  stessa attività, o con un valore di default, e compaiono in ``context_adjustments`` con
-  ``source = DEFAULT_ESTIMATE`` (non è una stima di M1).
+Policy M2. Se la variabile ``FLOWSYNC_POLICY_MODEL`` indica la cartella di un modello pubblicato
+(``python -m m2.ranker publish``), il servizio la carica all'avvio con la funzione scritta nel campo
+``loader`` del suo ``meta.json``: così questo pacchetto non importa ``m2`` (decisione K1). Poi
+``/optimize`` restituisce il piano più economico, secondo gli ``objective_weights`` della
+richiesta, tra quelli della policy e quelli di EDD e ATC (decisione P5):
+
+- vince la policy: ``status = OK``, ``solver = POLICY``, ``model_versions.policy`` = versione;
+- vince una regola: ``status = OK``, ``solver = ATC`` o ``EDD``, con un warning;
+- la policy va in errore: piano della regola migliore con ``status = FALLBACK``
+  (``fallback_reason = ERROR``).
+
+``confidence`` resta nullo e ``options.min_confidence`` non si applica: la confidenza della policy
+non predice la qualità del piano (decisione P6). Senza policy caricata ``/optimize`` risponde con il
+piano della regola migliore e ``status = FALLBACK`` (``fallback_reason = ERROR``).
+
+Le durate mancanti (``duration_min`` nullo) sono stimate con la media degli altri modi della stessa
+attività, o con un valore di default, e compaiono in ``context_adjustments`` con
+``source = DEFAULT_ESTIMATE`` (non è una stima di M1).
 
 ``options.solver`` (``ATC`` o ``EDD``) è un'estensione del contratto B: chiede esplicitamente una
 regola. Il backend la usa per il confronto con le baseline che il contratto A.4 mostra accanto ai
 tre piani.
 
-Avvio in locale (da ``code/ai``):  ``uvicorn dispatcher.service:app --port 8000``
+Avvio in locale (da ``code/ai``):  ``uvicorn dispatcher.service:app --port 8000``, con
+``FLOWSYNC_POLICY_MODEL=<cartella pubblicata>`` davanti per usare la policy.
 Se la variabile ``FLOWSYNC_AI_SERVICE_KEY`` è impostata, ogni chiamata deve portare l'header
 ``X-Service-Key`` con lo stesso valore (contratto B: chiave condivisa tra servizi).
 """
@@ -23,9 +35,13 @@ Se la variabile ``FLOWSYNC_AI_SERVICE_KEY`` è impostata, ogni chiamata deve por
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
+import json
+import logging
 import os
 from collections import OrderedDict
+from pathlib import Path
 from statistics import mean
 from time import perf_counter
 from typing import Any, Literal
@@ -35,16 +51,21 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import objective
+from . import portfolio
 from .plan import PlanResult
+from .portfolio import ATC_K_VALUES  # noqa: F401  (usato da m2.evaluate e dai test)
 from .rules import make_atc, solve_edd
 from .simulator import run
 from .schema import SPEC_VERSION, Activity, Instance, Job, Mode, Precedence, Resource, SetupTime, Source
 from .validation import validate_instance
 
 DEFAULT_DURATION_MIN = 60
-ATC_K_VALUES = (0.5, 1.0, 2.0, 4.0)
 CACHE_SIZE = 128
+POLICY_ENV = "FLOWSYNC_POLICY_MODEL"
+# quota di time_limit_ms oltre la quale non si calcolano altri piani della policy (portafoglio)
+POLICY_TIME_SHARE = 0.5
+
+log = logging.getLogger("flowsync.ai")
 
 
 # ---------------------------------------------------------------- ProblemSpec (contratto B.1)
@@ -167,16 +188,18 @@ def solve(spec: ProblemSpec) -> PlanResult:
         result = solve_edd(inst)
     elif spec.options.solver == "ATC":
         result = run(inst, make_atc(2.0), "ATC")
-    else:
-        # Policy M2 non ancora disponibile: si usa il metodo di riserva, se ammesso
+    elif _policy is None:
+        # Policy M2 non caricata: si usa il metodo di riserva, se ammesso
         if not spec.options.allow_fallback:
             raise ServiceError(503, "Service unavailable",
                                "La policy M2 non è disponibile e la richiesta non ammette il fallback")
-        result = _best_rule(inst)
+        result = portfolio.choose(inst).result
         if result.status != "INFEASIBLE":
             result = result.model_copy(update={"status": "FALLBACK", "fallback_reason": "ERROR"})
             warnings.append(f"Policy M2 non disponibile: piano della regola {result.solver} "
                             "con il costo composto più basso")
+    else:
+        result = _with_policy(spec, inst, _policy, t0, warnings)
 
     if adjustments:
         warnings.append(f"{len(adjustments)} durate mancanti stimate con un valore di default (M1 non disponibile)")
@@ -189,22 +212,89 @@ def solve(spec: ProblemSpec) -> PlanResult:
     })
 
 
-def _best_rule(inst: Instance) -> PlanResult:
-    """Il piano col costo composto più basso tra EDD e ATC con diversi k."""
-    candidates = [solve_edd(inst)] + [run(inst, make_atc(k), "ATC") for k in ATC_K_VALUES]
-    feasible = [c for c in candidates if c.status == "OK" and c.kpis is not None]
-    if not feasible:
-        return candidates[0]
-    scale = objective.scales(inst)
-    return min(feasible, key=lambda c: objective.cost(inst, c.kpis, scale))
+def _with_policy(spec: ProblemSpec, inst: Instance, policy: Any, t0: float,
+                 warnings: list[str]) -> PlanResult:
+    """Portafoglio con la policy caricata: il piano più economico tra policy e regole."""
+    deadline = t0 + spec.options.time_limit_ms / 1000 * POLICY_TIME_SHARE
+    choice = portfolio.choose(inst, policy.make_rule, deadline)
+    result = choice.result
+    timing = {"policy": round(choice.policy_ms)}
+    if choice.policy_error:
+        log.error("Policy %s in errore: %s", policy.version, choice.policy_error)
+    if result.status == "INFEASIBLE":
+        return result.model_copy(update={"timing_ms": timing})
+    if choice.from_policy:
+        if choice.source != "POLICY":
+            variant = choice.source.split("@", 1)[1]
+            warnings.append(f"Piano della policy costruito con i pesi della variante {variant}: "
+                            "costa meno, secondo i pesi della richiesta, di quello costruito con i "
+                            "pesi della richiesta")
+        return result.model_copy(update={"status": "OK", "solver": "POLICY", "confidence": None,
+                                         "model_versions": {"policy": policy.version},
+                                         "timing_ms": timing})
+    if choice.policy_error:
+        if not spec.options.allow_fallback:
+            raise ServiceError(503, "Service unavailable",
+                               "La policy M2 è in errore e la richiesta non ammette il fallback")
+        warnings.append(f"Policy M2 in errore: piano della regola {choice.source} "
+                        "con il costo composto più basso")
+        return result.model_copy(update={"status": "FALLBACK", "fallback_reason": "ERROR",
+                                         "timing_ms": timing})
+    policy_cost = min((c for n, c in choice.costs.items() if n.startswith("POLICY") and c is not None),
+                      default=None)
+    detail = (f" ({choice.cost:.4f} contro {policy_cost:.4f})" if policy_cost is not None
+              else " (la policy non ha trovato un piano ammissibile)")
+    warnings.append(f"La regola {choice.source} costa meno della policy {policy.version}{detail}: "
+                    "si restituisce il suo piano")
+    return result.model_copy(update={"status": "OK", "timing_ms": timing})
+
+
+# ---------------------------------------------------------------- policy M2
+
+_policy: Any | None = None        # oggetto con .version (str) e .make_rule() -> Rule
+
+
+def load_policy(model_dir: str | Path) -> Any:
+    """Carica un modello pubblicato con la funzione indicata in ``meta.json["loader"]``."""
+    model_dir = Path(model_dir)
+    meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
+    loader = meta.get("loader")
+    if not loader or ":" not in loader:
+        raise ValueError(f"{model_dir}: meta.json senza 'loader' (modulo:funzione); "
+                         "pubblica il modello con 'm2.ranker publish'")
+    module, func = loader.split(":", 1)
+    policy = getattr(importlib.import_module(module), func)(model_dir)
+    if not getattr(policy, "version", None) or not callable(getattr(policy, "make_rule", None)):
+        raise TypeError(f"{loader} non ha restituito un oggetto con version e make_rule")
+    return policy
+
+
+def set_policy(policy: Any | None) -> None:
+    """Imposta (o toglie, con None) la policy in uso; svuota la cache delle risposte."""
+    global _policy
+    _policy = policy
+    _cache.clear()
+
+
+def _load_policy_from_env() -> None:
+    path = os.environ.get(POLICY_ENV)
+    if not path:
+        log.info("%s non impostata: /optimize usa il metodo di riserva (regole)", POLICY_ENV)
+        return
+    try:
+        set_policy(load_policy(path))
+        log.info("Policy M2 %s caricata da %s", _policy.version, path)
+    except Exception:  # il servizio parte comunque, col metodo di riserva; /health lo mostra
+        log.exception("Impossibile caricare la policy M2 da %s", path)
 
 
 # ---------------------------------------------------------------- applicazione FastAPI
 
-app = FastAPI(title="FlowSync AI Inference Service", version="0.1.0",
+app = FastAPI(title="FlowSync AI Inference Service", version="0.2.0",
               description="Contratto B: ProblemSpec -> PlanResult")
 
 _cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_load_policy_from_env()
 
 
 def require_service_key(x_service_key: str | None = Header(default=None)) -> None:
@@ -232,7 +322,8 @@ async def _shape_error(request: Request, exc: RequestValidationError) -> JSONRes
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "UP", "models_loaded": {},
+    loaded = {"policy": _policy.version} if _policy is not None else {}
+    return {"status": "UP", "models_loaded": loaded,
             "cp_sat_available": importlib.util.find_spec("ortools") is not None}
 
 
@@ -262,4 +353,4 @@ def optimize(spec: ProblemSpec) -> dict[str, Any]:
     return body
 
 
-__all__ = ["app", "ProblemSpec", "solve", "to_instance"]
+__all__ = ["app", "ProblemSpec", "solve", "to_instance", "load_policy", "set_policy"]

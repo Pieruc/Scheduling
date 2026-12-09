@@ -15,7 +15,6 @@ function ServiceStatus() {
   if (!data) return <Skeleton width="320px" height="32px" />
   const items = [
     { ok: data.aiServiceUp, on: 'Servizio AI attivo', off: 'Servizio AI non raggiungibile' },
-    { ok: data.cpSatAvailable, on: 'CP-SAT disponibile', off: 'CP-SAT non disponibile' },
   ]
   return (
     <ul className={styles.status} aria-label="Stato dei servizi">
@@ -26,7 +25,9 @@ function ServiceStatus() {
         </li>
       ))}
       {!data.aiServiceUp && (
-        <li className={styles.statusDown}>I nuovi piani usano il metodo di riserva.</li>
+        <li className={styles.statusDown}>
+          Le nuove richieste non partono finché non torna attivo.
+        </li>
       )}
     </ul>
   )
@@ -61,7 +62,7 @@ export function ModelInfoPage() {
             role="Decide in che ordine e su quale risorsa fare le attività."
             model={active.data.policy}
             note="Confrontato a ogni richiesta con le regole ATC ed EDD."
-            fallback="I piani li calcolano le regole di riserva (CP-SAT, ATC, EDD)."
+            fallback="I piani li calcolano le regole ATC ed EDD."
           />
           <ModelCard
             component="CONTEXT"

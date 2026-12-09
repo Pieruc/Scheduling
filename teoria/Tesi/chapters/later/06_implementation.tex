@@ -9,12 +9,13 @@ that part (Section~\ref{sec:contributions}).
 registration and user management, resources, calendars, skills and domain profiles, orders and
 process graph, planning requests with three plans and two baselines, Gantt view, review of plans,
 rescheduling, execution, reports, alerts, KPIs, model information and audit log, client of the
-AI service. All 87 tests pass, including the integration tests of planning, execution,
-rescheduling and audit against a fake AI service. Frontend: all the screens, against a mock
-of the backend; no page uses the real backend yet. AI: the library of the data pipeline with unit
-tests and a first HTTP service that answers with the best dispatching rule; no trained model
-yet. Backend and AI service have been connected through contract B; the frontend is not
-connected yet.}
+AI service. On 26 November all 87 tests passed, including the integration tests of planning,
+execution, rescheduling and audit against a fake AI service; the corrections that followed the
+checks of the frontend on the real backend (27 November) are not described here yet. Frontend:
+all the screens; its four areas were checked against the real backend on 27 November. AI: the
+library of the data pipeline, the evaluation bench, the pilot of the policy M2 with its
+publication, and the HTTP service that uses it, with 142 automated tests. The backend and the AI
+service with the published policy were checked end to end on 7 December.}
 % NOTE: Sections \ref{sec:impl-db} and \ref{sec:impl-backend} are drafts written from the code and
 % the README: to be reviewed and extended by A. Brutti.
 
@@ -419,8 +420,13 @@ catalogues, orders and process graph.
 \section{AI module}
 \label{sec:impl-ai}
 
-The AI module is a Python~3.12 package that uses Pydantic for the data models and
-OR-Tools~\cite{ortools} for CP-SAT. Its parts follow the training pipeline of
+The AI module is written in Python~3.12 and split into three packages: \texttt{dispatcher},
+the core (schema, dispatcher, rules, checker, generator, converters, choice of the plan and HTTP
+service), \texttt{m1}, the context model, and \texttt{m2}, the policy (features, teacher, dataset,
+evaluation bench, training and loading of the models). \texttt{m1} and \texttt{m2} import the core,
+never the other way round, so the service can run without the code that trains the models. The
+module uses Pydantic for the data models, OR-Tools~\cite{ortools} for CP-SAT, LightGBM for the
+pilot of M2 and FastAPI for the service. Its parts follow the training pipeline of
 Chapter~\ref{chap:ai}; each can be used from Python or from the command line, and writes its
 results as JSON or CSV files.
 
@@ -449,24 +455,53 @@ dataset is always built from the saved solutions, not by solving again. The data
 writes one CSV file per split, with one row per candidate, and the manifest described in
 Section~\ref{sec:dataset-construction}.
 
+\paragraph{Evaluation bench.} The bench takes a split from the manifest of the dataset, lets each
+policy build the plan of every instance in the dispatcher and writes one row per instance and
+policy (status, cost, time and the costs of all the references) plus a summary with the metrics
+of Section~\ref{sec:methodology}, per profile and in total. A policy is any rule: EDD, ATC, a
+random policy used as a lower reference, or a saved model; options add the top-1 accuracy, the
+check of the three variants and the plan that the service would return.
+
+\paragraph{Training of the pilot.} The ranker reads the CSV files of the dataset, grouping the rows
+by instance and step, trains with early stopping on the validation set and saves a folder with the
+trees (\texttt{model.txt}) and a description (\texttt{meta.json}). A second command trains the
+whole grid of Section~\ref{sec:m2-pilot}, lets every model build the plans of the validation set
+and reports the best one. A model becomes a rule through a small adapter that computes the
+features of the candidates with the same function used by the dataset builder, asks the model for
+the scores and picks the best candidate. The \texttt{publish} command writes the published folder
+of Section~\ref{sec:model-publication}, with the record of contract~C as JSON and the SQL
+statement that inserts it into the table \texttt{model\_version} of the backend; for now this
+statement is run by hand.
+
 \paragraph{Tests.} Every module has unit tests, including the conversion of all the real
 benchmark files, the feasibility of the plans of the rules and of the teacher, the optimality of
 the teacher on small instances with a known solution, and the consistency of the dataset (exactly
-one positive candidate per step, deterministic split).
-\paragraph{Inference service.} A first version of the AI service implements contract~B with
-FastAPI as a thin layer over the library: it validates the problem specification with the same
-error codes, solves it and returns the plan with its KPIs. Until M1 and M2 are trained, the
-service answers with the plan of the best rule (EDD, or ATC with a few values of its parameter)
-according to the objective weights of the request, marked as a fallback, and fills missing
-durations with the mean of the other modes of the activity, declaring each estimate in the
-response. A repeated request with the same identifier and the same content returns the same
-plan, so a retry of the backend is harmless.
-% NOTE (L. Pierucci): paragraph written with the backend integration; to be reviewed and extended.
-% TODO [Gantt 10, P1, 30 Nov-11 Dec 2026 - Pilot]: training code of M2 and model files.
+one positive candidate per step, deterministic split). For M2 they check the metrics of the bench
+on hand-made costs, that a ranker learns a simple rule on a synthetic dataset, that a model with
+different features is rejected, that the plan returned by the service is never worse than the
+best rule, and that a published model is loaded and used by the service. On 7 December the AI
+module has 142 tests; six are skipped when the original benchmark files are not available. One
+test, which checks that the teacher is never worse than the rules on a PA instance, fails about
+once every three runs: the lower bound proven by CP-SAT can exceed the cost of the plan, probably
+because of the integer coefficients of the objective and of the non-deterministic search with
+several threads; it is still open.
+\paragraph{Inference service.} The AI service implements contract~B with FastAPI as a thin
+layer over the library: it validates the problem specification with the same error codes, solves
+it and returns the plan with its KPIs. When it starts, it loads the published policy named by the
+variable \texttt{FLOWSYNC\_POLICY\_MODEL}, through the loading function written in the description
+of the model (Section~\ref{sec:model-publication}). \texttt{/optimize} then returns the cheapest
+plan of the portfolio of Section~\ref{sec:portfolio}; a request can still ask for a specific rule,
+which the backend does for its two baselines. Each request gets a new instance of the policy, since
+the policy keeps some state while a plan is built, and the prediction of LightGBM is protected by a
+lock, because FastAPI answers several requests in parallel. Without a model the service answers
+with the plan of the best rule, marked as a fallback; \texttt{/health} lists the loaded models.
+Missing durations are filled with the mean of the other modes of the activity, and each estimate is
+declared in the response. A repeated request with the same identifier and the same content returns
+the same plan, so a retry of the backend is harmless.
 % TODO [Gantt 11, P1, 7-23 Dec 2026 - M1 context]: conversion of the event logs, training of M1.
-% TODO [Gantt 12-13, P1, 14-23 Dec 2026 and 8-15 Jan 2027 - FastAPI AI service]: endpoints
-% POST /optimize, POST /validate and GET /health, loading of the active model, fallback chain,
-% KPIs, response time.
+% TODO [Gantt 12-13, P1, 14-23 Dec 2026 and 8-15 Jan 2027 - FastAPI AI service]: loading of the
+% model registered as active in the database instead of an environment variable; M1 in the
+% service; response time on large requests.
 
 \section{Integration}
 \label{sec:impl-integration}
@@ -479,7 +514,13 @@ plus two seconds, and tries once more after a network error or a server error, n
 validation error, which a second attempt would not fix. The problem specifications produced by
 the backend were checked against the real service, and the backend is tested against a fake one.
 Contract~B gained one optional field in this step: a request can ask for a specific rule, which
-the backend uses for the ATC and EDD baselines shown next to the three plans. The integration
+the backend uses for the ATC and EDD baselines shown next to the three plans. On 7 December the
+chain was checked with the published policy: the AI service with the model \texttt{m2-lgbm-1.0.0}
+and the backend with its development profile, and a planning request of the demonstration planner
+for three orders. The request reached the state \emph{completed}, the three plans came from the
+policy with the version of the model and no confidence, and the two baselines from ATC and EDD.
+On these demonstration data, three orders with loose due dates, the three plans and the baselines
+have the same indicators: the instance is too small to tell them apart. The integration
 with the frontend will replace its mock one endpoint at a time, starting from the parts that the
 backend already provides.
 % TODO [Gantt 18, P2, 30 Nov-23 Dec 2026 - AI client]: circuit breaker (Resilience4j).

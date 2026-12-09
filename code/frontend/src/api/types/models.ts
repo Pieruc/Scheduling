@@ -39,14 +39,12 @@ export type ModelVersion = {
 }
 
 /**
- * PROPOSTA §8: GET /models/status — stato dei servizi e quanti piani ha prodotto ciascun
- * metodo negli ultimi `days` giorni (per capire quanto spesso scatta la riserva).
+ * GET /models/status (contratto A.7, v1.2): stato del servizio AI e quanti piani vengono dalla
+ * policy e dalle regole negli ultimi `days` giorni. Niente CP-SAT né soglia di confidenza: il
+ * servizio restituisce il piano più economico tra policy e regole.
  */
 export type ModelsStatus = {
   aiServiceUp: boolean
-  cpSatAvailable: boolean
-  /** Sotto questa confidenza (0–1) si usa il metodo di riserva */
-  confidenceThreshold: number
   days: number
-  plansBySolver: { POLICY: number; CP_SAT: number; ATC: number; EDD: number }
+  plansBySolver: { POLICY: number; ATC: number; EDD: number }
 }

@@ -153,6 +153,32 @@
     \field{year}{1993}
   \endentry
 
+  \entry{burges2010lambdamart}{report}{}{}
+    \name{author}{1}{}{%
+      {{hash=BCJC}{%
+         family={Burges},
+         familyi={B\bibinitperiod},
+         given={Christopher J.\bibnamedelima C.},
+         giveni={C\bibinitperiod\bibinitdelim J\bibinitperiod\bibinitdelim
+  C\bibinitperiod},
+      }}%
+    }
+    \strng{namehash}{BCJC1}
+    \strng{fullhash}{BCJC1}
+    \field{labelnamesource}{author}
+    \field{labeltitlesource}{title}
+    \field{labelalpha}{Bur10}
+    \field{sortinit}{B}
+    \field{sortinithash}{B}
+    \field{number}{MSR-TR-2010-82}
+    \field{title}{From {RankNet} to {LambdaRank} to {LambdaMART}: An Overview}
+    \list{institution}{1}{%
+      {Microsoft Research}%
+    }
+    \field{type}{techreport}
+    \field{year}{2010}
+  \endentry
+
   \entry{bpic2015}{online}{}{}
     \name{author}{1}{}{%
       {{hash=vDB}{%
@@ -294,6 +320,72 @@
     \field{volume}{46}
     \field{journaltitle}{Econometrica}
     \field{year}{1978}
+  \endentry
+
+  \entry{ke2017lightgbm}{inproceedings}{}{}
+    \name{author}{8}{}{%
+      {{hash=KG}{%
+         family={Ke},
+         familyi={K\bibinitperiod},
+         given={Guolin},
+         giveni={G\bibinitperiod},
+      }}%
+      {{hash=MQ}{%
+         family={Meng},
+         familyi={M\bibinitperiod},
+         given={Qi},
+         giveni={Q\bibinitperiod},
+      }}%
+      {{hash=FT}{%
+         family={Finley},
+         familyi={F\bibinitperiod},
+         given={Thomas},
+         giveni={T\bibinitperiod},
+      }}%
+      {{hash=WT}{%
+         family={Wang},
+         familyi={W\bibinitperiod},
+         given={Taifeng},
+         giveni={T\bibinitperiod},
+      }}%
+      {{hash=CW}{%
+         family={Chen},
+         familyi={C\bibinitperiod},
+         given={Wei},
+         giveni={W\bibinitperiod},
+      }}%
+      {{hash=MW}{%
+         family={Ma},
+         familyi={M\bibinitperiod},
+         given={Weidong},
+         giveni={W\bibinitperiod},
+      }}%
+      {{hash=YQ}{%
+         family={Ye},
+         familyi={Y\bibinitperiod},
+         given={Qiwei},
+         giveni={Q\bibinitperiod},
+      }}%
+      {{hash=LTY}{%
+         family={Liu},
+         familyi={L\bibinitperiod},
+         given={Tie-Yan},
+         giveni={T\bibinithyphendelim Y\bibinitperiod},
+      }}%
+    }
+    \strng{namehash}{KG+1}
+    \strng{fullhash}{KGMQFTWTCWMWYQLTY1}
+    \field{labelnamesource}{author}
+    \field{labeltitlesource}{title}
+    \field{labelalpha}{Ke+17}
+    \field{sortinit}{K}
+    \field{sortinithash}{K}
+    \field{booktitle}{Advances in Neural Information Processing Systems 30
+  (NIPS 2017)}
+    \field{pages}{3146\bibrangedash 3154}
+    \field{title}{{LightGBM}: A Highly Efficient Gradient Boosting Decision
+  Tree}
+    \field{year}{2017}
   \endentry
 
   \entry{kolisch1997}{article}{}{}

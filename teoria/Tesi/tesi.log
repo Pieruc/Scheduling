@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.10.29)  7 DEC 2026 15:35
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.10.29)  9 DEC 2026 12:26
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1331,7 +1331,7 @@ Package biblatex Info: ... file 'tesi.bbl' found.
 Package biblatex Info: Reference section=0 on input line 102.
 Package biblatex Info: Reference segment=0 on input line 102.
 \c@lstlisting=\count525
-<Immagini/stemma.png, id=372, 83.3514pt x 103.587pt>
+<Immagini/stemma.png, id=404, 83.3514pt x 103.587pt>
 File: Immagini/stemma.png Graphic file (type png)
 <use Immagini/stemma.png>
 Package pdftex.def Info: Immagini/stemma.png  used on input line 104.
@@ -1381,157 +1381,149 @@ Chapter 2.
 [12
 
 ] [13] [14] [15] [16]
-Underfull \hbox (badness 1337) in paragraph at lines 298--299
-[]|\OT1/cmr/m/n/10.95 State on 25 Novem-ber
+Underfull \hbox (badness 4341) in paragraph at lines 306--307
+[]|\OT1/cmr/m/n/10.95 State on 7 De-cem-ber
  []
 
 
-Underfull \hbox (badness 1270) in paragraph at lines 301--301
-[]|\OT1/cmr/m/n/10.95 baselines; fall-back when the
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 302--302
+Underfull \hbox (badness 10000) in paragraph at lines 311--311
 []|\OT1/cmr/m/n/10.95 Neural dis-patch-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 303--303
+Underfull \hbox (badness 10000) in paragraph at lines 312--312
 []|\OT1/cmr/m/n/10.95 Quantile re-gres-
  []
 
-) (./chapters/03_gantt.tex [17]
+) (./chapters/03_gantt.tex [17] [18]
 Chapter 3.
-<Immagini/gantt.png, id=646, 1442.38875pt x 1494.58376pt>
+<Immagini/gantt.png, id=693, 1442.38875pt x 1494.58376pt>
 File: Immagini/gantt.png Graphic file (type png)
 <use Immagini/gantt.png>
-Package pdftex.def Info: Immagini/gantt.png  used on input line 14.
+Package pdftex.def Info: Immagini/gantt.png  used on input line 15.
 (pdftex.def)             Requested size: 412.56497pt x 427.48877pt.
-[18
+[19
 
-] [19 <./Immagini/gantt.png>]
-Underfull \hbox (badness 1147) in paragraph at lines 106--110
+] [20 <./Immagini/gantt.png>]
+Underfull \hbox (badness 1147) in paragraph at lines 108--112
 \OT1/cmr/m/n/10 V1--V10); au-then-ti-ca-tion with ac-cess
  []
 
 
-Underfull \hbox (badness 4366) in paragraph at lines 111--113
+Underfull \hbox (badness 4366) in paragraph at lines 113--115
 \OT1/cmr/m/n/10 in-te-gra-tion with the fron-tend;
  []
 
 
-Overfull \hbox (4.48753pt too wide) in paragraph at lines 119--119
+Overfull \hbox (4.48753pt too wide) in paragraph at lines 121--121
 []|\OT1/cmr/m/n/10 Documentation| 
  []
 
-) (./chapters/04_methodologies.tex [20] [21]
+[21] [22]) (./chapters/04_methodologies.tex [23]
 Chapter 4.
-[22
+[24
 
 ]
-<Immagini/seq_login.pdf, id=690, 671.6292pt x 789.91106pt>
+<Immagini/seq_login.pdf, id=748, 671.6292pt x 789.91106pt>
 File: Immagini/seq_login.pdf Graphic file (type pdf)
 <use Immagini/seq_login.pdf>
 Package pdftex.def Info: Immagini/seq_login.pdf  used on input line 74.
 (pdftex.def)             Requested size: 391.93546pt x 460.95709pt.
-<Immagini/seq_planning.pdf, id=691, 794.97pt x 1037.79712pt>
+<Immagini/seq_planning.pdf, id=749, 794.97pt x 1037.79712pt>
 File: Immagini/seq_planning.pdf Graphic file (type pdf)
 <use Immagini/seq_planning.pdf>
 Package pdftex.def Info: Immagini/seq_planning.pdf  used on input line 83.
 (pdftex.def)             Requested size: 412.57405pt x 538.59663pt.
-<Immagini/seq_execution.pdf, id=692, 672.59276pt x 1225.69919pt>
+<Immagini/seq_execution.pdf, id=750, 672.59276pt x 1225.69919pt>
 File: Immagini/seq_execution.pdf Graphic file (type pdf)
 <use Immagini/seq_execution.pdf>
 Package pdftex.def Info: Immagini/seq_execution.pdf  used on input line 93.
 (pdftex.def)             Requested size: 325.63237pt x 593.41605pt.
- [23] [24 <./Immagini/seq_login.pdf>] [25 <./Immagini/seq_planning.pdf>]
-[26 <./Immagini/seq_execution.pdf>]) (./chapters/later/03_requirements.tex
-[27]
+ [25] [26 <./Immagini/seq_login.pdf>] [27 <./Immagini/seq_planning.pdf>]
+[28 <./Immagini/seq_execution.pdf>]) (./chapters/later/03_requirements.tex
+[29]
 Chapter 5.
-[28
+[30
 
 ]
-Underfull \hbox (badness 2671) in paragraph at lines 116--116
+Underfull \hbox (badness 2671) in paragraph at lines 117--117
 \OT1/cmr/m/n/10 bal-anced, fast) for each re-quest, asyn-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 132--132
+Underfull \hbox (badness 10000) in paragraph at lines 133--133
 []|\OT1/cmr/m/n/10 Planner,
  []
 
 
-ignored: Infinite glue shrinkage found in box being split [29]
+ignored: Infinite glue shrinkage found in box being split [31]
 ignored: Infinite glue shrinkage fo
-und in box being split [30]) (./chapters/05_architecture.tex [31] [32]
+und in box being split [32]) (./chapters/05_architecture.tex [33] [34]
 Chapter 6.
-<Immagini/architecture.png, id=784, 2705.10625pt x 1636.1125pt>
+<Immagini/architecture.png, id=841, 2705.10625pt x 1636.1125pt>
 File: Immagini/architecture.png Graphic file (type png)
 <use Immagini/architecture.png>
 Package pdftex.def Info: Immagini/architecture.png  used on input line 33.
 (pdftex.def)             Requested size: 412.56497pt x 249.52551pt.
-[33
+[35
 
-] [34 <./Immagini/architecture.png>] [35] [36]
-<Immagini/er.pdf, id=811, 1088.065pt x 754.82pt>
+] [36 <./Immagini/architecture.png>] [37] [38]
+<Immagini/er.pdf, id=872, 1088.065pt x 754.82pt>
 File: Immagini/er.pdf Graphic file (type pdf)
 <use Immagini/er.pdf>
-Package pdftex.def Info: Immagini/er.pdf  used on input line 188.
+Package pdftex.def Info: Immagini/er.pdf  used on input line 189.
 (pdftex.def)             Requested size: 1088.06236pt x 754.81818pt.
 
-Underfull \hbox (badness 10000) in paragraph at lines 210--210
+Underfull \hbox (badness 10000) in paragraph at lines 211--211
 []|\OT1/cmr/m/n/10 B -- Op-ti-mi-sa-tion
  []
 
-[37] [38 <./Immagini/er.pdf>]) (./chapters/later/05b_functionalities.tex
-[39]
+[39] [40 <./Immagini/er.pdf>]) (./chapters/later/05b_functionalities.tex
+[41]
 Chapter 7.
-[40
+[42
 
 ]
-Overfull \hbox (4.08269pt too wide) in paragraph at lines 51--71
+Overfull \hbox (4.08269pt too wide) in paragraph at lines 53--73
  [][] 
  []
 
-[41] [42]) (./chapters/later/05_ai_module.tex [43]
+[43] [44]) (./chapters/later/05_ai_module.tex [45]
 Chapter 8.
-[44
+[46
 
-] [45]
-Underfull \vbox (badness 1496) has occurred while \output is active []
-
- [46]
-[47] [48] [49] [50]) (./chapters/later/06_implementation.tex [51]
+] [47] [48] [49] [50] [51] [52] [53])
+(./chapters/later/06_implementation.tex [54] [55]
 Chapter 9.
-[52
+[56
 
-] [53]
-<Immagini/domain.pdf, id=963, 1001.7425pt x 808.01875pt>
+] [57]
+<Immagini/domain.pdf, id=1043, 1001.7425pt x 808.01875pt>
 File: Immagini/domain.pdf Graphic file (type pdf)
 <use Immagini/domain.pdf>
-Package pdftex.def Info: Immagini/domain.pdf  used on input line 107.
+Package pdftex.def Info: Immagini/domain.pdf  used on input line 108.
 (pdftex.def)             Requested size: 1001.74005pt x 808.01678pt.
 
-Underfull \hbox (badness 1953) in paragraph at lines 111--111
+Underfull \hbox (badness 1953) in paragraph at lines 112--112
 \OT1/cmr/m/n/10.95 own-er-ship: delet-ing the owner deletes the owned ob-jects.
  Gen-er-ated from
  []
 
-[54] [55 <./Immagini/domain.pdf>] [56] [57]
-Underfull \hbox (badness 10000) in paragraph at lines 303--303
+[58] [59 <./Immagini/domain.pdf>] [60] [61]
+Underfull \hbox (badness 10000) in paragraph at lines 304--304
 []|\OT1/pcr/m/n/10 GraphValidatorTest\OT1/cmr/m/n/10 ,
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 303--303
+Underfull \hbox (badness 10000) in paragraph at lines 304--304
 \OT1/pcr/m/n/10 ShiftSummarizerTest\OT1/cmr/m/n/10 ,
  []
 
-[58] [59] [60] [61]) (./chapters/later/07_evaluation.tex [62]
+[62] [63] [64] [65] [66]) (./chapters/later/07_evaluation.tex [67]
 Chapter 10.
-[63
+[68
 
-] [64]) (./chapters/later/10_developer_guide.tex [65]
+] [69] [70] [71] [72]) (./chapters/later/10_developer_guide.tex [73]
 Chapter 11.
 
 Underfull \hbox (badness 1838) in paragraph at lines 31--33
@@ -1561,95 +1553,107 @@ Underfull \hbox (badness 10000) in paragraph at lines 37--38
 []|\OT1/cmr/m/n/10 Spring Boot ap-pli-ca-tion, MySQL schema (Fly-way),
  []
 
-[66
+[74
 
 ]
 LaTeX Font Info:    Trying to load font information for TS1+pcr on input line 8
-2.
+3.
  (/usr/local/texlive/2026/texmf-dist/tex/latex/psnfss/ts1pcr.fd
 File: ts1pcr.fd 2001/06/04 font definitions for TS1/pcr.
-) [67]
+) [75]
 LaTeX Font Info:    Trying to load font information for OMS+pcr on input line 1
-27.
+40.
 
 (/usr/local/texlive/2026/texmf-dist/tex/latex/psnfss/omspcr.fd
 File: omspcr.fd 
 )
 LaTeX Font Info:    Font shape `OMS/pcr/m/n' in size <10.95> not available
-(Font)              Font shape `OMS/cmsy/m/n' tried instead on input line 127.
+(Font)              Font shape `OMS/cmsy/m/n' tried instead on input line 140.
 
-Underfull \hbox (badness 3503) in paragraph at lines 127--131
+Underfull \hbox (badness 3503) in paragraph at lines 140--144
 \OT1/cmr/m/n/10.95 quest is no longer pend-ing, then shows the three plans; the
  Gantt
  []
 
 
-Underfull \hbox (badness 3679) in paragraph at lines 127--131
+Underfull \hbox (badness 3679) in paragraph at lines 140--144
 \OT1/cmr/m/n/10.95 chart reads \OT1/pcr/m/n/10.95 GET /plans/\OMS/cmsy/m/n/10.9
 5 f\OT1/pcr/m/n/10.95 id\OMS/cmsy/m/n/10.95 g\OT1/pcr/m/n/10.95 /gantt\OT1/cmr/
 m/n/10.95 , and a de-ci-sion goes to \OT1/pcr/m/n/10.95 POST
  []
 
-
-Underfull \hbox (badness 10000) in paragraph at lines 163--168
+[76]
+Underfull \hbox (badness 10000) in paragraph at lines 176--181
 []\OT1/cmr/m/n/10.95 One pack-age per mod-ule un-der \OT1/pcr/m/n/10.95 it.unic
 am.flowsync \OT1/cmr/m/n/10.95 (\OT1/pcr/m/n/10.95 security\OT1/cmr/m/n/10.95 ,
 
  []
 
 
-Underfull \hbox (badness 1436) in paragraph at lines 163--168
+Underfull \hbox (badness 1436) in paragraph at lines 176--181
 \OT1/pcr/m/n/10.95 configuration\OT1/cmr/m/n/10.95 , \OT1/pcr/m/n/10.95 orders\
 OT1/cmr/m/n/10.95 , \OT1/pcr/m/n/10.95 planning\OT1/cmr/m/n/10.95 , \OT1/pcr/m/
 n/10.95 execution\OT1/cmr/m/n/10.95 , \OT1/pcr/m/n/10.95 audit\OT1/cmr/m/n/10.9
 5 ), each with
  []
 
-[68]
-Underfull \hbox (badness 10000) in paragraph at lines 200--204
+[77]
+Underfull \hbox (badness 10000) in paragraph at lines 213--217
 []\OT1/pcr/m/n/10.95 simulator.py\OT1/cmr/m/n/10.95 : the dis-patcher, with \OT
 1/pcr/m/n/10.95 candidates() \OT1/cmr/m/n/10.95 and
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 200--204
+Underfull \hbox (badness 10000) in paragraph at lines 213--217
 \OT1/pcr/m/n/10.95 apply(candidate)\OT1/cmr/m/n/10.95 ; a \OT1/cmr/m/it/10.95 r
 ule \OT1/cmr/m/n/10.95 is any func-tion \OT1/pcr/m/n/10.95 (Dispatcher,
  []
 
 
-Underfull \hbox (badness 8075) in paragraph at lines 200--204
+Underfull \hbox (badness 8075) in paragraph at lines 213--217
 \OT1/pcr/m/n/10.95 list[Candidate]) -> Candidate\OT1/cmr/m/n/10.95 , and \OT1/p
 cr/m/n/10.95 run(instance, rule,
  []
 
-[69]
-Underfull \hbox (badness 2080) in paragraph at lines 251--257
+[78]
+Underfull \hbox (badness 2080) in paragraph at lines 271--277
 []\OT1/cmr/m/n/10.95 Frontend: type in \OT1/pcr/m/n/10.95 api/types/\OT1/cmr/m/
 n/10.95 , func-tion in \OT1/pcr/m/n/10.95 api/<area>.ts\OT1/cmr/m/n/10.95 , key
  in
  []
 
 
-Underfull \hbox (badness 4492) in paragraph at lines 251--257
+Underfull \hbox (badness 4492) in paragraph at lines 271--277
 \OT1/pcr/m/n/10.95 queryKeys.ts\OT1/cmr/m/n/10.95 , hook in \OT1/pcr/m/n/10.95 
 features/<area>/hooks.ts\OT1/cmr/m/n/10.95 , the page in
  []
 
-[70]) [71]
+[79]
+Underfull \hbox (badness 1348) in paragraph at lines 321--328
+ []\OT1/cmr/bx/n/10.95 Publish a model ver-sion.[] \OT1/cmr/m/n/10.95 Eval-u-at
+e the model once on the test set with
+ []
+
+) [80]
+Overfull \hbox (0.47852pt too wide) in paragraph at lines 134--134
+[]\OT1/cmr/m/n/10.95 Christopher J. C. Burges. \OT1/cmr/m/it/10.95 From RankNet
+ to Lamb-daRank to Lamb-daMART:
+ []
+
+
 Overfull \hbox (4.75151pt too wide) in paragraph at lines 134--134
 []\OT1/cmr/m/n/10.95 Laurent Per-ron, Fr^^Sed^^Seric Di-dier, and Steven Gay. \
   The CP-SAT-LP Solver".
  []
 
-[72
+[81
 
 ]
 No file tesi.ind.
-[73]
+[82]
 \openout2 = `chapters/acknowledgements.aux'.
 
- (./chapters/acknowledgements.tex) [74
+ (./chapters/acknowledgements.tex) [83
 
 
 ] (./tesi.aux
@@ -1659,7 +1663,7 @@ LaTeX2e <2025-11-01>
 L3 programming layer <2026-01-19>
  ***********
 Package rerunfilecheck Info: File `tesi.out' has not changed.
-(rerunfilecheck)             Checksum: C4330AB965BD65F4E1BE48444C434842;14114.
+(rerunfilecheck)             Checksum: 73C5AA06D818CF18899DA644FA5533C3;15879.
 Package logreq Info: Writing requests to 'tesi.run.xml'.
 \openout1 = `tesi.run.xml'.
 
@@ -1687,13 +1691,13 @@ Package logreq Info: Writing requests to 'tesi.run.xml'.
 (\end occurred when \ifnum on line 1 was incomplete)
 (\end occurred when \iffalse on line 1 was incomplete) 
 Here is how much of TeX's memory you used:
- 36691 strings out of 467525
- 676797 string characters out of 5418981
- 1540174 words of memory out of 5000000
- 64707 multiletter control sequences out of 15000+600000
+ 36758 strings out of 467525
+ 678051 string characters out of 5418981
+ 1647611 words of memory out of 5000000
+ 64737 multiletter control sequences out of 15000+600000
  641497 words of font info for 92 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 90i,12n,104p,1899b,2329s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 90i,14n,104p,1899b,2329s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/local/texlive/2026/
 texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/local/texlive/2026/t
 exmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb></usr/local/texlive/2026/te
@@ -1708,14 +1712,15 @@ nts/type1/public/amsfonts/cm/cmr7.pfb></usr/local/texlive/2026/texmf-dist/fonts
 /type1/public/amsfonts/cm/cmr8.pfb></usr/local/texlive/2026/texmf-dist/fonts/ty
 pe1/public/amsfonts/cm/cmr9.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1
 /public/amsfonts/cm/cmsy10.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/
-public/amsfonts/cm/cmti10.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/p
-ublic/cm-super/sfrm1095.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/urw
-/courier/ucrb8a.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/urw/courier
-/ucrr8a.pfb>
-Output written on tesi.pdf (74 pages, 979411 bytes).
+public/amsfonts/cm/cmsy8.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/pu
+blic/amsfonts/cm/cmti10.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/pub
+lic/cm-super/sfrm1095.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/urw/c
+ourier/ucrb8a.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/urw/courier/u
+crr8a.pfb>
+Output written on tesi.pdf (83 pages, 1018574 bytes).
 PDF statistics:
- 1353 PDF objects out of 1440 (max. 8388607)
- 1204 compressed objects within 13 object streams
- 323 named destinations out of 1000 (max. 500000)
- 781 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 1498 PDF objects out of 1728 (max. 8388607)
+ 1337 compressed objects within 14 object streams
+ 360 named destinations out of 1000 (max. 500000)
+ 845 words of extra memory for PDF output out of 10000 (max. 10000000)
 

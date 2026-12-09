@@ -262,3 +262,118 @@ Verifica: il dataset v1 ricostruito col codice spostato ha gli stessi sha256 del
 I nomi dei moduli negli esperimenti fino al 23 novembre (`p06_ai.*`) sono quelli di allora:
 `p06_ai.teacher` è ora `m2.teacher`, `p06_ai.dataset` è `m2.dataset`, gli altri sono in
 `dispatcher`.
+
+## 9. Valutazione della policy M2
+
+**V1 – Si misura il piano, non la mossa** (7 dicembre 2026). Una policy si valuta facendola giocare
+nel Dispatcher su ogni istanza dello split e misurando il costo composto del piano finito
+(`m2/evaluate.py`), lo stesso numero del teacher (T1) e del servizio. L'accuratezza top-1 sul CSV
+(quante volte il candidato del teacher è in cima) si calcola anche, ma è secondaria: un errore
+all'inizio del piano pesa più di molti errori alla fine, e due mosse diverse possono portare a
+piani di costo uguale.
+
+**V2 – La soglia è la migliore regola, non ATC.** Il riferimento principale è `BEST_RULE`, il piano
+più economico tra EDD e ATC con k = 0,5 / 1 / 2 / 4: è quello che `/optimize` restituisce oggi
+come metodo di riserva. Una policy che batte solo ATC con k = 2 peggiorerebbe il servizio. I k sono
+copiati da `dispatcher/service.py` per non far dipendere il banco da FastAPI; un test controlla
+che restino uguali.
+
+**V3 – Media geometrica dei rapporti.** Il confronto con un riferimento è la media geometrica,
+sulle istanze, di costo policy / costo riferimento, meno 1; si riportano anche la mediana e le
+quote di vittorie e pareggi (differenza sotto 1e-6). La media aritmetica delle differenze relative
+è stata scartata: su val, ATC risultava +135% rispetto al teacher per colpa di tre istanze PA in
+cui il teacher costa meno di 0,13 e ATC 10–20 volte tanto, mentre la mediana è +36% (E8). La media
+geometrica è simmetrica (2× peggio e 2× meglio si compensano) e nessuna istanza la domina. È il
+valore da scrivere in `gap_vs_cp_sat` e simili del contratto C.
+
+**V4 – Val per scegliere, test una volta.** Iperparametri, epoche e confronti tra modelli si
+decidono su val; test si usa per il verdetto di una milestone, non per scegliere.
+
+**V5 – Criterio di M1** (confermato il 7 dicembre 2026, prima di vedere i risultati della policy):
+il pilota passa se su test (a) non produce piani non ammissibili, (b) la media geometrica del costo
+rispetto a `BEST_RULE` è negativa, (c) costa meno di `BEST_RULE` in più della metà delle istanze.
+
+## 10. Pilota della policy M2: LightGBM
+
+**P1 – LambdaMART sulle etichette del teacher** (7 dicembre 2026). Il pilota è un ranker LightGBM
+`lambdarank` (`m2/ranker.py`): un gruppo per passo, etichetta 1 sul candidato del teacher (S1–S2),
+le 23 feature di `features.py`. Il training si ferma quando l'NDCG@1 su val non sale per 100
+alberi. Parametri fissi: `lambda_l2 = 1`, `feature_fraction = 0.9`, seme 0, `deterministic`. È la
+baseline e la rete di sicurezza della GNN: se la GNN non la batte, in esercizio va questo.
+
+**P2 – Configurazione scelta sul costo dei piani di val.** Griglia di 18 combinazioni
+(`learning_rate` 0,02 / 0,05 / 0,1, `num_leaves` 15 / 31 / 63, `min_data_in_leaf` 20 / 100). Per
+ognuna il modello costruisce i piani di val e si sceglie la media geometrica più bassa rispetto
+alla migliore regola, poi la quota di vittorie (V1, V4). Scelta: `learning_rate` 0,05,
+`num_leaves` 31, `min_data_in_leaf` 20 (170 alberi). Le 18 configurazioni stanno tutte tra −7% e
+−12%: con 64 istanze le differenze tra loro sono nel rumore, il modello non è sensibile ai
+parametri (E9).
+
+**P3 – Formato del modello.** Una cartella con `model.txt` (LightGBM) e `meta.json` (parametri,
+versione e sha256 del dataset, nomi delle feature, alberi, metriche su val, importanza, sha256 del
+modello). Al caricamento le feature salvate devono coincidere con `FEATURE_NAMES`, altrimenti il
+modello è rifiutato. I modelli stanno in `dati/modelli/` (fuori da git); per il servizio si
+pubblicano con `m2.ranker publish` (P7).
+
+**P4 – Previsione a un thread.** A ogni passo i candidati sono pochi (7–13 in media): più thread
+costano più del calcolo. Su test un piano costa in media 9 ms su FACTORY e 18 ms su PA.
+
+**P5 – Il servizio restituisce il piano più economico di un portafoglio** (deciso il 7 dicembre
+2026). Con i pesi che il backend usa per ECONOMIC, BALANCED e FAST (`VARIANT_WEIGHTS` in
+`dispatcher/portfolio.py`, copiati da `PlanAssembler.objectiveWeights` con i cursori a 5; un test
+controlla la formula), i tre piani della policy non sono tutti uguali nel 92% delle istanze di test,
+ma il piano di una variante è il migliore dei tre secondo i propri pesi solo nel 45% dei casi (E9).
+Per ogni richiesta il servizio (`dispatcher.portfolio.choose`) costruisce quindi:
+
+- il piano della policy con i pesi della richiesta;
+- i piani della policy con i pesi delle tre varianti diversi da quelli della richiesta, finché non
+  è passata metà di `time_limit_ms`;
+- i piani di EDD e di ATC con k = 0,5 / 1 / 2 / 4;
+
+e restituisce il più economico secondo i pesi della richiesta; a parità vince la policy. Nessun
+piano è così peggiore della migliore regola. Su val il portafoglio porta il guadagno rispetto alla
+migliore regola da −11,9% a −19,9%, a 78 ms per piano invece di 14 (E10). Il backend non cambia:
+fa sempre tre chiamate con i pesi delle varianti e due con `solver` ATC ed EDD per le baseline.
+
+**P6 – `confidence` nullo, niente `LOW_CONFIDENCE` per la policy** (7 dicembre 2026). La confidenza
+softmax dei punteggi del ranker non predice la qualità del piano: su val va da 0,24 a 0,66, 62 piani
+su 64 starebbero sotto la soglia 0,6 del contratto, e i piani a confidenza bassa vincono sulla
+migliore regola più spesso di quelli a confidenza alta (69% contro 56%). Il servizio risponde
+`confidence = null` e non applica `options.min_confidence`. Il controllo che la soglia doveva fare
+lo fa il portafoglio: se una regola costa meno, si restituisce il piano della regola.
+
+*Riconsiderato il 9 dicembre 2026:* CP-SAT resta solo offline, anche come riserva. "Quando il piano non è ottimo"
+non si può sapere senza risolvere ogni richiesta con CP-SAT, cioè usarlo come motore in esercizio. "Quando non c'è
+un piano ammissibile" con il Dispatcher succede solo se `max_lag_min` risulta violato (R5) o se `check_plan` trova un
+errore (R6). Una riserva CP-SAT limitata a quest'ultimo caso, dopo policy e regole, resta un'idea da proporre al
+professore dopo M1; senza il suo accordo non si fa.
+
+**P7 – Pubblicazione e caricamento della policy** (7 dicembre 2026). `python -m m2.ranker publish`
+crea `dati/modelli/pubblicati/m2-lgbm-<versione>/` con:
+
+- `model.txt`;
+- `meta.json`, con versione e `loader = "m2.serving:load_policy"`;
+- `model_version.json`, il record del contratto C con le metriche della valutazione indicata
+  (di solito test);
+- `model_version.sql`, l'INSERT per la tabella `model_version` del backend.
+
+Una versione pubblicata non si sovrascrive; `ACTIVE` è ammesso solo se la valutazione non è peggiore
+di ATC ed EDD (contratto C). Il servizio legge `FLOWSYNC_POLICY_MODEL` all'avvio, importa la
+funzione scritta in `loader` e ne riceve un oggetto con `version` e `make_rule()`. Così
+`dispatcher` non importa `m2` (K1) e la GNN porterà il suo caricatore. Se il caricamento fallisce,
+il servizio parte lo stesso con le sole regole e `/health` non riporta la policy. Una `Rule` nuova
+per richiesta (la `Rule` ha uno stato); la previsione di LightGBM è protetta da un lock perché
+FastAPI risponde da più thread.
+
+**P8 – Esito della risposta con la policy caricata** (7 dicembre 2026):
+
+| Caso | `status` | `solver` | `model_versions` | warning |
+|---|---|---|---|---|
+| vince un piano della policy | `OK` | `POLICY` | `{"policy": <versione>}` | solo se viene dai pesi di un'altra variante |
+| vince una regola | `OK` | `ATC` o `EDD` | `{}` | "La regola … costa meno della policy …" |
+| la policy va in errore | `FALLBACK`, `fallback_reason = ERROR` | `ATC` o `EDD` | `{}` | "Policy M2 in errore …" |
+| nessuna policy caricata | `FALLBACK`, `fallback_reason = ERROR` | `ATC` o `EDD` | `{}` | "Policy M2 non disponibile …" |
+
+Quando vince una regola la risposta è `OK` e non `FALLBACK`: il servizio ha funzionato come
+previsto e il piano è il migliore trovato. Con `allow_fallback = false` gli ultimi due casi
+rispondono 503.

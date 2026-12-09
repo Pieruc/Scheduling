@@ -8,10 +8,11 @@ imitation of an exact solver.
 \status{Implemented and tested: the unified instance schema with its validator, the converters
 of the job shop and flexible job shop benchmarks, the instance generator (FACTORY and PA
 profiles), the dispatcher, the EDD and ATC rules, the independent feasibility checker, the CP-SAT
-teacher and the first version of the training dataset of M2, with its features. Not built yet:
-the model M2 and its training (first results expected at milestone M1, 11 December), the model
-M1, the AI service with its fallback chain, and the interpretation of text requests. In this
-chapter, Section~\ref{sec:pipeline} describes the designed chain; the following sections
+teacher, the first version of the training dataset of M2 with its features, a pilot of the policy
+M2 (a ranking model with gradient-boosted trees), the choice of the returned plan among policy and
+rules, the publication of a model and the AI service that uses it. Not built yet: the graph neural
+network for M2 and the DAgger iterations, the model M1 and the interpretation of text requests.
+In this chapter, Section~\ref{sec:pipeline} describes the designed chain; the following sections
 describe what is implemented, and say so when a part is still a plan.}
 
 \section{From request to plan}
@@ -41,7 +42,7 @@ can be tested, evaluated and replaced independently.
     \node[stage, below=of graph](m2)   {M2 Policy\\+ Dispatcher};
     \node[stage, below=of m2]   (res)  {PlanResult\\(plan + KPIs)};
     \node[side, right=1.3cm of req]  (llm) {LLM interpretation};
-    \node[side, right=1.3cm of m2]   (fb)  {Fallback\\CP-SAT, ATC, EDD};
+    \node[side, right=1.3cm of m2]   (fb)  {Rules\\EDD, ATC};
     \node[side, left=1.3cm of res]   (rev) {Review by\\the planner};
     \draw[arrow] (req) -- (spec);
     \draw[arrow] (spec) -- (val);
@@ -51,14 +52,15 @@ can be tested, evaluated and replaced independently.
     \draw[arrow] (m2) -- (res);
     \draw[arrow] (req) -- (llm);
     \draw[arrow] (llm) |- (spec);
-    \draw[arrow] (m2) -- node[above]{\footnotesize error} (fb);
+    \draw[arrow] (m2) -- node[above]{\footnotesize compare} (fb);
     \draw[arrow] (fb) |- (res);
     \draw[arrow] (res) -- (rev);
   \end{tikzpicture}
   \caption{From a planning request to a plan, as designed. The request and the ProblemSpec are
            handled by the backend, the following stages by the AI service; which stages exist
            today is said at the start of the chapter. Dashed boxes are the optional
-           interpretation of a text request, the fallback and the human review.}
+           interpretation of a text request, the plans of the rules, which replace the plan of
+           the policy when they cost less or when the policy fails, and the human review.}
   \label{fig:pipeline}
 \end{figure}
 
@@ -95,19 +97,21 @@ schedule means orienting these arcs, i.e.\ deciding the order of the activities 
 resource.
 
 \paragraph{M2 Policy and Dispatcher.} The schedule is built step by step by the dispatcher, an
-event-driven simulator (implemented); at each step the policy M2 (to be trained) chooses which
+event-driven simulator (implemented); at each step the policy M2 (a pilot is trained) chooses which
 activity to schedule next, among the moves that the dispatcher proposes as legal
 (Section~\ref{sec:m2}). Every decision
 orients some disjunctive arcs, and the plan obtained at the end is feasible by construction.
 
-\paragraph{Fallback.} If the policy fails or its confidence is below a threshold, the request
-will be solved by a fallback chain: CP-SAT with a short time limit, then the dispatching rules ATC
-and EDD, which are instantaneous and always available. The result will say which solver produced
-the plan and why the fallback was used, so that the planner always knows where a plan comes
-from.
-% TODO [Gantt 12-13, P1, 14-23 Dec 2026 and 8-15 Jan 2027 - FastAPI AI service]: describe the
-% fallback actually implemented; confirm whether CP-SAT is part of the online fallback (it depends
-% on the response time on large instances).
+\paragraph{Rules and fallback.} The first design had a fallback chain for the cases in which the
+policy fails or its confidence is below a threshold: CP-SAT with a short time limit, then ATC and
+EDD. Two things changed. CP-SAT is used only offline, as the teacher, as agreed with the
+supervisor: the online engine is the learned policy. And the confidence of the pilot turned out not
+to predict the quality of its plans (Section~\ref{sec:portfolio}). The service therefore always
+builds the plans of the rules next to those of the policy, which costs a few milliseconds, and
+returns the cheapest (Section~\ref{sec:portfolio}): a plan of a rule replaces the plan of the
+policy when it costs less, and it is the fallback when the policy fails. The result says which
+solver produced the plan and, with a warning, why, so that the planner always knows where a plan
+comes from.
 
 \paragraph{Plan result.} The result will contain the assignments (activity, mode, resources, start
 and end), the KPIs (makespan, weighted tardiness, late jobs, total setup, utilisation), the values
@@ -117,16 +121,16 @@ adopted only after an explicit approval. Once the plan is executed, the actual s
 times recorded by the operators will become new training data for M1, closing the loop.
 
 \paragraph{Three candidate plans.} For every request the planner receives three plans, which
-differ only in the weights of the objectives: an \emph{economic} plan, which penalises overtime
-and accepts a longer schedule; a \emph{balanced} plan, with the weights chosen by the planner;
-and a \emph{fast} plan, which favours the makespan at a higher cost. Since the features of the policy
-include the weights (Section~\ref{sec:dataset-construction}), the same model will be able to
-produce the three alternatives. The ATC and EDD
-rules are run on the same specification, and their results are returned next to the plans as a
-baseline.
-% TODO [Gantt 10, P1, 30 Nov-11 Dec 2026 - Pilot]: whether the three plans come from three calls of
-% /optimize or from one call that returns several plans (open point of the contracts), and the
-% exact weight vectors of the economic and fast variants.
+differ only in the weights of the objectives: an \emph{economic} plan, which penalises the setups
+and accepts a longer schedule; a \emph{balanced} plan, which follows the sliders of the planner;
+and a \emph{fast} plan, which favours the makespan. The backend computes the weights from the two
+sliders of the request (punctuality and setup, from 0 to 10) and calls the AI service once per
+plan; with both sliders at 5 the weights of makespan, weighted tardiness and setup are
+$(0.095, 0.238, 0.667)$ for the economic plan, $(0.167, 0.417, 0.417)$ for the balanced one and
+$(0.667, 0.238, 0.095)$ for the fast one. Since the features of the policy include the weights
+(Section~\ref{sec:dataset-construction}), the same model produces the three alternatives. The ATC
+and EDD rules are run on the same specification in two more calls, and their results are returned
+next to the plans as a baseline.
 
 \section{Problem representation}
 \label{sec:instance-schema}
@@ -205,9 +209,95 @@ In the implementation of ATC, the rule chooses the activity and then, for that a
 mode that completes first; the ATC index of each activity is computed on that mode. A first
 version computed the index separately for every mode, and the slowest mode, whose slack was
 zero, obtained the highest urgency and was systematically preferred.
-% TODO [Gantt 10, P1, 30 Nov-11 Dec 2026 - Pilot]: architecture of the ranking model of M2 (inputs
-% = features of Section~\ref{sec:dataset-construction}, output = score of each candidate), how it
-% is used inside the dispatcher, confidence of a decision.
+
+\subsection{Pilot policy: a ranking model}
+\label{sec:m2-pilot}
+
+The first version of M2 is a \emph{pilot}: a ranking model with gradient-boosted trees, chosen
+because it trains in seconds on a CPU and makes it possible to test the whole chain (dataset,
+training, evaluation, service) before the graph neural network. It is also the baseline that the
+network will have to beat, and the model that stays in service if it does not.
+
+The model is a LambdaMART ranker~\cite{burges2010lambdamart} trained with
+LightGBM~\cite{ke2017lightgbm}. Each step of the dataset is a query; its candidates are the items,
+described by the 23 features of Section~\ref{sec:dataset-construction}, and the candidate chosen
+by the teacher is the only relevant one. The model returns a score for each candidate, and the
+policy picks the candidate with the highest score (the first in the order of the dispatcher on a
+tie); when a step has a single candidate the model is not called. The policy is a rule like EDD
+and ATC: a function that receives the dispatcher and the candidates and returns one of them, so
+the dispatcher, the evaluation and the service use it without knowing what is behind it.
+
+Training stops when the share of steps in which the candidate of the teacher is ranked first
+(NDCG@1) on the validation set has not improved for 100 trees. Eighteen combinations of
+learning rate (0.02, 0.05, 0.1), number of leaves (15, 31, 63) and minimum number of examples in a
+leaf (20, 100) were trained; the model is chosen not by its ranking metric but by the cost of the
+plans it builds on the validation instances (Section~\ref{sec:eval-bench}). The chosen model has
+learning rate 0.05, 31 leaves and at least 20 examples per leaf, and stopped at 170 trees. With
+7--13 candidates per step the prediction runs on a single thread, because more threads cost more
+than the computation.
+
+The scores of a step could be turned into probabilities, and the probability of the chosen
+candidate used as the \emph{confidence} of the decision, as foreseen by the contract with the
+backend. This was measured and rejected: the average confidence of a plan ranges from 0.24 to
+0.66 on the validation instances, 62 plans out of 64 would fall below the threshold of 0.6, and
+the plans with a low confidence beat the best rule \emph{more} often than those with a high one
+(69\% against 56\%). The service therefore returns no confidence, and the protection that the
+threshold was meant to give comes from the comparison with the rules described next.
+
+\subsection{Choice of the returned plan}
+\label{sec:portfolio}
+
+The policy uses the objective weights, which are among its features, but not enough: on the test
+instances, with the weights of the three variants of the backend, the three plans of the policy
+are not all equal in 92\% of the instances, yet the plan of a variant is the best of the three
+according to its own weights in only 45\% of the cases (Section~\ref{sec:eval-variants}). And no
+policy is guaranteed to beat the rules on every instance. For each request the AI service
+therefore builds a small \emph{portfolio} of plans:
+\begin{itemize}
+  \item the plan of the policy with the weights of the request;
+  \item the plans of the policy with the weights of the other variants, while less than half of
+        the time limit of the request has passed;
+  \item the plans of EDD and of ATC with $K = 0.5, 1, 2, 4$;
+\end{itemize}
+and returns the one with the lowest cost (Section~\ref{sec:objective}) according to the weights
+of the request; on a tie the plan of the policy is preferred. By construction the returned plan
+is never worse than the best rule, and the plan of a variant is the best, according to its
+weights, among those computed. The answer says where the plan comes from: solver \emph{POLICY}
+with the version of the model when the policy wins; solver \emph{ATC} or \emph{EDD}, with a
+warning, when a rule costs less; a \emph{fallback} status when the policy fails with an error, or
+when no model is loaded. All the plans are built by the same dispatcher and are therefore
+feasible; the cost of the portfolio is a few dispatcher runs, measured in
+Section~\ref{sec:eval-portfolio}.
+
+\subsection{Publication and loading of a model}
+\label{sec:model-publication}
+
+A trained model is a folder with the trees and a description of the model: its parameters, the
+version and hash of the dataset, the names of the features, the metrics on the validation set and
+the hash of the model file. When it is loaded, the names of the features must match those of the
+code, otherwise the model is rejected. To be used by the service a model is \emph{published}: a
+command copies it into a new folder named after its version (for example
+\texttt{m2-lgbm-1.0.0}), adds the version and the function that loads it, and writes the record of
+the model registry (contract~C) with the metrics of its evaluation on the test set, together with
+the statement that registers it in the database of the backend. A published version is never
+overwritten, and it can be registered as active only if its evaluation is not worse than ATC and
+EDD.
+
+The AI service loads the published model named by an environment variable when it starts. The
+loading function is read from the description of the model, so the core of the AI module never
+imports the code of the models, and a model of another kind, such as the graph neural network,
+will bring its own loading function. If the model cannot be loaded, the service starts anyway
+with the rules only, and its health endpoint shows which models are loaded.
+
+\subsection{Next: graph neural network}
+\label{sec:m2-gnn}
+
+The design of M2 is a graph neural network that scores the candidates on a heterogeneous graph
+of the state, with nodes for activities, modes and resources and the 23 features on the mode
+nodes, in the line of Song et al.~\cite{song2023fjsp}. Unlike the pilot, which sees each
+candidate through its own features only, the network can take into account the rest of the
+schedule. It will be trained on the same dataset, then with DAgger, evaluated with the same bench
+and published in the same way. This part is not built yet.
 
 \section{Training by imitation}
 \label{sec:imitation}
@@ -346,8 +436,9 @@ and of the replay.
 
 The dataset contains only the states visited by following the teacher. A policy that makes a
 mistake reaches states never seen during training; the standard remedy, DAgger~\cite{ross2011dagger},
-adds those states to the dataset labelled by the teacher.
-% TODO [Gantt 10, P1, 30 Nov-11 Dec 2026 - Pilot]: training of M2 (model, loss, hyperparameters,
-% model selection on the validation set) and, if needed, DAgger iterations.
+adds those states to the dataset labelled by the teacher. The pilot of M2
+(Section~\ref{sec:m2-pilot}) is trained on this first dataset only; DAgger is planned for the
+graph neural network.
+% TODO [Gantt 10-14, Dec 2026-Jan 2027 - Policy training]: DAgger iterations and their effect.
 % TODO [Gantt 14, P1, 8-29 Jan 2027 - Generalization]: training on more profiles or larger
 % instances if the generalization experiments require it.

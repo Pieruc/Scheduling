@@ -13,6 +13,9 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from dispatcher.checker import check_plan  # noqa: E402
 from dispatcher.plan import Assignment  # noqa: E402
+from dispatcher import service  # noqa: E402
+from dispatcher.rules import edd  # noqa: E402
+from dispatcher.generator import FACTORY, generate_instance  # noqa: E402
 from dispatcher.service import ProblemSpec, app, to_instance  # noqa: E402
 
 client = TestClient(app)
@@ -146,3 +149,84 @@ def test_same_request_id_returns_the_cached_result():
     first = client.post("/optimize", json=spec(request_id="REQ-CACHE")).json()
     second = client.post("/optimize", json=spec(request_id="REQ-CACHE")).json()
     assert first == second
+
+
+# ---------------------------------------------------------------- con una policy caricata
+
+class FakePolicy:
+    """Quello che restituisce un caricatore (m2.serving.load_policy): version e make_rule."""
+
+    def __init__(self, rule, version="m2-test-0.0.1"):
+        self.rule, self.version = rule, version
+
+    def make_rule(self):
+        return self.rule
+
+
+def latest_end(dispatcher, cands):
+    return max(cands, key=lambda c: (c.end_min, c.start_min))
+
+
+def broken(dispatcher, cands):
+    raise RuntimeError("modello rotto")
+
+
+@pytest.fixture
+def with_policy():
+    def use(rule):
+        service.set_policy(FakePolicy(rule))
+    yield use
+    service.set_policy(None)
+
+
+def test_health_reports_the_loaded_policy(with_policy):
+    with_policy(edd)
+    assert client.get("/health").json()["models_loaded"] == {"policy": "m2-test-0.0.1"}
+
+
+def test_policy_plan_is_ok_with_its_version(with_policy):
+    with_policy(edd)                    # pari a EDD: a parità vince la policy
+    body = client.post("/optimize", json=spec(request_id=None)).json()
+    assert body["status"] == "OK" and body["solver"] == "POLICY"
+    assert body["model_versions"] == {"policy": "m2-test-0.0.1"}
+    assert body["confidence"] is None and body["fallback_reason"] is None
+    assert "policy" in body["timing_ms"] and "total" in body["timing_ms"]
+    inst, _ = to_instance(ProblemSpec.model_validate(spec()))
+    assert check_plan(inst, [Assignment(**a) for a in body["assignments"]]) == []
+
+
+def generated_spec(seed):
+    """ProblemSpec da un'istanza del generatore (più scelte della commessa C-101)."""
+    body = generate_instance(FACTORY, seed).model_dump(mode="json", by_alias=True)
+    body.pop("source")
+    return {**body, "horizon": {"start": "2026-11-26T08:00:00+01:00", "length_min": 100_000}}
+
+
+def test_a_cheaper_rule_is_returned_as_ok_with_a_warning(with_policy):
+    # sull'istanza FACTORY 1 la policy "finisci il più tardi possibile" perde con ATC k=0.5
+    with_policy(latest_end)
+    body = client.post("/optimize", json=generated_spec(1)).json()
+    assert body["status"] == "OK" and body["solver"] in ("ATC", "EDD")
+    assert body["model_versions"] == {} and body["fallback_reason"] is None
+    assert any("costa meno della policy" in w for w in body["warnings"])
+
+
+def test_a_broken_policy_falls_back_to_the_rules(with_policy):
+    with_policy(broken)
+    body = client.post("/optimize", json=spec(request_id=None)).json()
+    assert body["status"] == "FALLBACK" and body["fallback_reason"] == "ERROR"
+    assert body["solver"] in ("ATC", "EDD")
+    res = client.post("/optimize", json=spec(request_id=None, options={"allow_fallback": False}))
+    assert res.status_code == 503
+
+
+def test_an_explicit_rule_ignores_the_policy(with_policy):
+    with_policy(edd)
+    body = client.post("/optimize", json=spec(request_id=None, options={"solver": "ATC"})).json()
+    assert body["solver"] == "ATC" and body["status"] == "OK" and body["model_versions"] == {}
+
+
+def test_load_policy_needs_a_loader(tmp_path):
+    (tmp_path / "meta.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError):
+        service.load_policy(tmp_path)

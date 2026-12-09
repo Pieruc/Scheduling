@@ -264,3 +264,166 @@ del teacher (soluzioni non ottime che il Dispatcher compatta).
   il tetto per la policy M2 con questo Dispatcher.
 - Il dataset è pronto per il task "Policy training": ranker con un gruppo per
   passo, etichetta 1 sul candidato del teacher.
+
+## E8 – Banco di valutazione: regole e margine per la policy (7 dicembre 2026)
+
+**Cosa:** `python -m m2.evaluate --policy EDD ATC RANDOM --accuracy` su val (64 istanze) e test
+(49) del dataset v1. Costo composto del piano di ogni istanza contro EDD, ATC (k = 0,5, 1, 2, 4),
+la migliore tra queste regole, il teacher e il piano del teacher rigiocato nel Dispatcher.
+Risultati in `dati/valutazioni/regole_{val,test}.{csv,json}`. Differenze come media geometrica
+dei rapporti per istanza (decisione V3).
+
+**Controlli del banco:** ATC valutato come policy ridà esattamente i costi di `solve_atc` (test),
+e la migliore regola coincide con il piano del metodo di riserva del servizio (test). Nessun piano
+non ammissibile.
+
+**Costo medio dei riferimenti:**
+
+| Split | Profilo | Istanze | EDD | ATC k = 2 | Migliore regola | Teacher | Rigiocato |
+|---|---|---|---|---|---|---|---|
+| val | FACTORY | 32 | 1,076 | 1,000 | 0,906 | 0,715 | 0,726 |
+| val | PA | 32 | 1,138 | 0,791 | 0,640 | 0,418 | 0,421 |
+| test | FACTORY | 23 | 0,949 | 0,901 | 0,764 | 0,586 | 0,603 |
+| test | PA | 26 | 1,917 | 1,456 | 1,254 | 0,702 | 0,709 |
+
+**Margine** (media geometrica per istanza):
+
+| Split | Profilo | ATC k = 2 vs migliore regola | Migliore regola vs teacher | Rigiocato vs migliore regola |
+|---|---|---|---|---|
+| val | FACTORY | +13,3% | +32,3% | −23,2% |
+| val | PA | +29,0% | +60,2% | −37,0% |
+| val | tutte | +20,9% | +45,6% | −30,4% |
+| test | FACTORY | +20,6% | +49,4% | −30,6% |
+| test | PA | +23,0% | +74,5% | −41,5% |
+| test | tutte | +21,9% | +62,2% | −36,6% |
+
+Il rigiocato è peggiore della migliore regola in 1 istanza su 64 di val e 4 su 49 di test.
+Nessuna regola domina: su val la migliore è ATC k = 0,5 in 23 istanze, k = 1 e k = 2 in 12, EDD
+in 9, k = 4 in 8.
+
+**Policy casuale** (riferimento basso): +123% rispetto alla migliore regola su val, +130% su test;
+accuratezza top-1 16,4% su val e 19,6% su test (14,1% e 15,9% senza i passi con un solo
+candidato).
+
+**Media aritmetica scartata:** su val, la media aritmetica delle differenze di ATC k = 2 rispetto
+al teacher è +135%, la mediana +36%, la media geometrica +76%. Le tre istanze più lontane sono PA
+con teacher sotto 0,13 (seed-114: teacher 0,036, ATC 0,696). Da qui la decisione V3.
+
+**Conclusioni:**
+
+- La soglia di M1 è la migliore regola, un portafoglio di cinque regole: ATC k = 2 da solo costa
+  circa il 21% in più. Battere ATC k = 2 non basta.
+- Un imitatore perfetto starebbe circa il 30–37% sotto la migliore regola (rigiocato): il margine
+  c'è, più ampio su PA.
+- Val e test differiscono parecchio su PA (migliore regola vs teacher +60% contro +75%): con 26–32
+  istanze per profilo le medie sono rumorose. Per il verdetto di M1 conviene guardare anche le quote
+  di vittorie, non solo la media.
+
+## E9 – Pilota LightGBM e verdetto di M1 (7 dicembre 2026)
+
+**Cosa:** ranker LightGBM `lambdarank` sul dataset v1 (decisioni P1–P4), scelto su val e valutato
+una sola volta su test col criterio di M1 (V5). Comandi:
+
+```bash
+python -m m2.ranker sweep --out ../../dati/modelli/m2-lgbm/sweep
+python -m m2.evaluate --split test --policy EDD ATC --model ../../dati/modelli/m2-lgbm/sweep/lr0.05-nl31-md20 \
+    --accuracy --variants --csv ../../dati/valutazioni/m1_test.csv --json ../../dati/valutazioni/m1_test.json
+```
+
+**Training:** circa 5 secondi per configurazione. Accuratezza top-1 su val 51,5–52,4% in tutte le
+18 configurazioni (policy casuale: 16,4%). Feature più importanti del modello scelto (guadagno):
+`start_delay` 32%, `fastest_mode` 14%, `slack` 7%, `progress` 6%, `work_after` 5%, `end_rank` 5%,
+`n_candidates` 5%, `atc_rel` 5%.
+
+**Scelta su val:** le 18 configurazioni danno da −7,2% a −11,9% rispetto alla migliore regola
+(media geometrica) e vincono nel 55–67% delle istanze. Scelta `lr0.05-nl31-md20`.
+
+**Risultati** (media geometrica dei rapporti per istanza; tra parentesi la mediana):
+
+| Split | Profilo | Istanze | vs migliore regola | Vince sulla migliore regola | vs ATC k = 2 | vs teacher | vs rigiocato | ms per piano |
+|---|---|---|---|---|---|---|---|---|
+| val | FACTORY | 32 | −0,8% (−4,0%) | 59% | −12,4% | +31,2% | +29,2% | 9 |
+| val | PA | 32 | −21,7% (−6,0%) | 66% | −39,3% | +25,4% | +24,2% | 23 |
+| val | tutte | 64 | −11,9% (−4,7%) | 62% | −27,1% | +28,3% | +26,6% | 16 |
+| test | FACTORY | 23 | −1,8% (−4,3%) | 70% | −18,5% | +46,7% | +41,6% | 9 |
+| test | PA | 26 | −19,2% (−14,8%) | 81% | −34,3% | +41,0% | +38,1% | 18 |
+| test | tutte | 49 | **−11,4%** (−8,2%) | **76%** | −27,3% | +43,7% | +39,7% | 14 |
+
+Su test vince anche su ATC k = 2 nell'88% delle istanze e su EDD nel 94%. Accuratezza top-1 su
+test 50,2% (47,9% senza i passi con un solo candidato).
+
+**Verdetto di M1 (criterio V5, su test):** (a) piani non ammissibili: 0; (b) media geometrica
+rispetto alla migliore regola: −11,4% < 0; (c) vince nel 75,5% delle istanze > 50%. **Il pilota
+passa M1.**
+
+**Tre varianti con i pesi del backend** (test; decisione P5):
+
+| Profilo | Piani non tutti uguali | Tre piani diversi | Piano migliore per i suoi pesi | vs migl. regola ECONOMIC | BALANCED | FAST |
+|---|---|---|---|---|---|---|
+| FACTORY | 96% | 57% | 46% | −6,3% | −5,9% | −9,0% |
+| PA | 88% | 73% | 44% | −12,9% | −13,9% | −9,7% |
+| tutte | 92% | 65% | 45% | −9,9% | −10,2% | −9,4% |
+
+EDD e ATC danno tre piani identici (non usano i pesi). Su val i numeri sono simili (91% non
+uguali, 44% migliore per i suoi pesi).
+
+**Conclusioni:**
+
+- La policy appresa batte il metodo di riserva di oggi: −11% di costo e più economica in tre
+  istanze su quattro. Il guadagno è quasi tutto su PA; su FACTORY è piccolo in media (−2%) anche se
+  vince nel 70% delle istanze.
+- Resta molto margine: il rigiocato del teacher è ancora circa il 40% sotto la policy. È lo spazio
+  per la GNN e per DAgger.
+- I pesi entrano nelle scelte, ma non abbastanza da garantire che FAST sia il piano più rapido:
+  serve la scelta nel servizio proposta in P5.
+- Val e test concordano sul segno e sull'ordine di grandezza.
+
+## E10 – Portafoglio del servizio e prova col backend (7 dicembre 2026)
+
+**Cosa:** il piano che il servizio restituisce con la policy caricata (decisione P5): il più
+economico tra la policy (pesi della richiesta e delle tre varianti) e EDD e ATC. Misurato su val,
+perché test resta per i verdetti (V4). Modello `lr0.05-nl31-md20`, pubblicato come
+`m2-lgbm-1.0.0`. Comando:
+
+```bash
+python -m m2.evaluate --split val --policy --model ../../dati/modelli/m2-lgbm/sweep/lr0.05-nl31-md20 \
+    --portfolio --csv ../../dati/valutazioni/portafoglio_val.csv --json ../../dati/valutazioni/portafoglio_val.json
+```
+
+**Risultati** (val, 64 istanze, pesi delle istanze; media geometrica dei rapporti per istanza):
+
+| Piano | Profilo | vs migliore regola | Vince / pari sulla migliore regola | vs ATC k = 2 | vs teacher | ms per piano |
+|---|---|---|---|---|---|---|
+| policy | FACTORY | −0,8% | 59% / 0% | −12,4% | +31,2% | 8 |
+| policy | PA | −21,7% | 66% / 0% | −39,3% | +25,4% | 20 |
+| policy | tutte | −11,9% | 62% / 0% | −27,1% | +28,3% | 14 |
+| portafoglio | FACTORY | −12,9% | 75% / 25% | −23,1% | +15,2% | 43 |
+| portafoglio | PA | −26,3% | 84% / 16% | −42,9% | +18,0% | 113 |
+| portafoglio | tutte | **−19,9%** | 80% / 20% | −33,7% | +16,6% | 78 |
+
+Da dove viene il piano scelto: policy coi pesi della richiesta 21 volte su 64, policy coi pesi di
+ECONOMIC 15, di FAST 8, di BALANCED 8, ATC 10, EDD 2. Nei pareggi (20%) vince la policy perché
+viene prima, ma il piano è quello di una regola.
+
+Con i pesi delle tre varianti del backend al posto di quelli delle istanze:
+
+| Variante | policy sola vs migliore regola | portafoglio vs migliore regola |
+|---|---|---|
+| ECONOMIC | −9,1% | −15,2% |
+| BALANCED | −6,2% | −15,1% |
+| FAST | −5,8% | −9,4% |
+
+**Prova col backend:** servizio con `FLOWSYNC_POLICY_MODEL` sul modello pubblicato, backend con
+`mvn spring-boot:run -Pdev`, richiesta del pianificatore per C-101, C-102 e C-103 (cursori a 5). La
+richiesta arriva a `COMPLETED`; i tre piani hanno `solver = POLICY`, `modelVersion = m2-lgbm-1.0.0`,
+`confidence` nullo e stato `PROPOSED`; le baseline ATC ed EDD arrivano con `solver` esplicito. Sui
+dati del seed (tre commesse con scadenze larghe) i tre piani e le due baseline hanno gli stessi
+KPI: l'istanza è troppo piccola per distinguerli.
+
+**Conclusioni:**
+
+- Il portafoglio è la policy di esercizio: non perde mai con le regole e guadagna altri 8 punti
+  rispetto alla policy da sola, soprattutto su FACTORY (da −0,8% a −12,9%).
+- Più di metà dei piani scelti viene dalla policy con pesi diversi da quelli della richiesta: la
+  policy da sola usa male i pesi, ed è un punto da migliorare con la GNN.
+- Il costo in tempo (78 ms, 113 su PA) è lontano dai 5 secondi di `time_limit_ms`.

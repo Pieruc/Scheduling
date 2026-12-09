@@ -21,10 +21,11 @@ three alternative plans, compared with the ATC and EDD dispatching rules.
 The document is written while the project goes on, and each chapter states how far the work has
 come. At the time of writing, the architecture and the contracts between the parts are defined;
 the data pipeline of the AI (instance generator, dispatcher, dispatching rules, CP-SAT teacher
-and training dataset) is implemented and evaluated; the backend provides the database,
-authentication, master data and orders; and the web interface is implemented against a mock of
-the backend. The models, the AI service and the planning functions of the backend are the next
-steps.
+and training dataset) is implemented and evaluated; a pilot of M2, a ranking model trained by
+imitation, builds plans 11\% cheaper than the best dispatching rule on the test instances, and the
+AI service returns the cheapest among the plans of the policy and of the rules; the backend
+implements the whole public API; and the web interface works on the real backend. The model M1,
+a graph neural network for M2 and the deployment of the whole system are the next steps.
 
 \vspace{0.5cm}
 \noindent\textbf{Keywords:} production scheduling, imitation learning, dispatching rules,

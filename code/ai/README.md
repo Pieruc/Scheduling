@@ -29,7 +29,11 @@ Altri documenti:
 | Teacher CP-SAT | CP-SAT teacher | fatto |
 | Costruzione del dataset (stati, candidati, etichette, split) | Dataset construction | fatta, versione v1 |
 | Feature della policy M2 | Dataset construction | fatte, 23 feature |
-| Servizio HTTP del contratto B (`/optimize`, `/validate`, `/health`) | 12 – FastAPI AI service | primo passo (25/11): fallback EDD/ATC finché M2 non c'è |
+| Servizio HTTP del contratto B (`/optimize`, `/validate`, `/health`) | 12 – FastAPI AI service | fatto (7/12): policy M2 pubblicata più portafoglio con EDD/ATC; senza policy, fallback alle regole |
+| Banco di valutazione della policy (`m2/evaluate.py`) | Policy training | fatto (7/12) |
+| Pilota M2 LightGBM (`m2/ranker.py`) | Policy training | fatto (7/12): −11% rispetto alla migliore regola su test, M1 superata (E9) |
+| Pubblicazione della policy (`m2.ranker publish`, contratto C) | Policy training | fatto (7/12): `m2-lgbm-1.0.0` |
+| Portafoglio del servizio (`dispatcher/portfolio.py`) | 12 – FastAPI AI service | fatto (7/12): −20% rispetto alla migliore regola su val (E10) |
 
 ## Installazione
 
@@ -81,6 +85,7 @@ code/ai/
 │   ├── generator.py        generatore di istanze, profili FACTORY e PA
 │   ├── calibration.py      taratura di un profilo su istanze convertite
 │   ├── converters/         benchmark FJSP (.fjs) e JSP (JSPLIB, Demirkol)
+│   ├── portfolio.py        piano più economico tra policy (con i pesi delle varianti) e regole
 │   ├── service.py          servizio HTTP del contratto B (FastAPI)
 │   ├── testing.py          funzioni per costruire piccole istanze nei test
 │   └── tests/
@@ -89,6 +94,10 @@ code/ai/
     ├── features.py         feature dei candidati, uguali in training e inferenza
     ├── teacher.py          teacher CP-SAT (OR-Tools), solo offline
     ├── dataset.py          Dataset Builder: etichette per imitazione e split
+    ├── policy.py           da uno scorer (feature -> punteggi) a una Rule del Dispatcher
+    ├── evaluate.py         banco di valutazione: costo dei piani contro regole e teacher
+    ├── ranker.py           pilota della policy: ranker LightGBM (LambdaMART), pubblicazione
+    ├── serving.py          caricatore di un modello pubblicato, usato dal servizio
     └── tests/
 ```
 
@@ -203,6 +212,57 @@ soluzioni del teacher con gap più alto, `--split 0.7 0.15 0.15`,
 `--split-seed`. Per leggere un file un passo alla volta:
 `m2.dataset.iter_groups(path)`.
 
+### Valutare una policy (M2)
+
+```bash
+.venv/bin/python -m m2.evaluate --split val --policy EDD ATC RANDOM --accuracy \
+    --csv ../../dati/valutazioni/regole_val.csv --json ../../dati/valutazioni/regole_val.json
+```
+
+La policy costruisce nel Dispatcher il piano di ogni istanza dello split (dal manifest del
+dataset, default `../../dati/datasets/v1/manifest.json`) e il piano si misura col costo composto.
+I riferimenti sono EDD, ATC con k = 0,5 / 1 / 2 / 4, la migliore tra queste regole (quello che
+il servizio restituisce oggi), il teacher e il suo piano rigiocato. Per ogni profilo e in totale
+stampa:
+
+- `vs <rif>`: media geometrica dei rapporti di costo per istanza, meno 1 (negativa = la policy
+  costa meno); nel JSON c'è anche la mediana;
+- `vince/pari`: quota di istanze in cui la policy costa meno / quanto il riferimento;
+- `ms`: tempo medio per costruire un piano.
+
+Con `--accuracy` aggiunge la quota di passi del CSV in cui lo scorer mette in cima il candidato
+del teacher. Una nuova policy si aggiunge in `make_policies` di `m2/evaluate.py`; uno scorer
+diventa una `Rule` con `m2.policy.rule_from_scorer`. Le scelte sono in
+[docs/decisioni.md](docs/decisioni.md) §9.
+
+Con `--model <cartella>` (ripetibile) valuta un modello salvato da `m2.ranker`; con
+`--variants` controlla anche i tre piani ECONOMIC, BALANCED e FAST con i pesi del backend; con
+`--portfolio` aggiunge `PORTFOLIO:<policy>`, il piano che restituirebbe il servizio (il più
+economico tra policy e regole, decisione P5).
+
+### Addestrare il pilota LightGBM (M2)
+
+```bash
+.venv/bin/python -m m2.ranker sweep --out ../../dati/modelli/m2-lgbm/sweep    # 18 configurazioni, scelta su val
+.venv/bin/python -m m2.ranker train --out ../../dati/modelli/m2-lgbm/prova --num-leaves 31
+```
+
+`sweep` addestra la griglia di `SWEEP_GRID`, fa costruire a ogni modello i piani di val e indica
+il migliore rispetto alla migliore regola (circa 2 minuti). Ogni modello è una cartella con
+`model.txt` e `meta.json`. Il modello del pilota di M1 è `sweep/lr0.05-nl31-md20` (E9).
+
+### Pubblicare la policy per il servizio (contratto C)
+
+```bash
+.venv/bin/python -m m2.ranker publish --model ../../dati/modelli/m2-lgbm/sweep/lr0.05-nl31-md20 \
+    --version 1.0.0 --eval ../../dati/valutazioni/m1_test.json      # --status ACTIVE se non peggiore di ATC/EDD
+```
+
+Crea `../../dati/modelli/pubblicati/m2-lgbm-1.0.0/` con `model.txt`, `meta.json` (versione e
+caricatore), `model_version.json` (record del contratto C con le metriche della valutazione) e
+`model_version.sql` (INSERT per la tabella `model_version` del backend, da eseguire a mano). Una
+versione pubblicata non si sovrascrive (decisione P7).
+
 ### Usare i moduli da Python
 
 ```python
@@ -245,17 +305,26 @@ file reali, la verifica di ammissibilità dei piani su benchmark e istanze
 generate, e un controllo che nessun makespan scenda sotto i limiti noti di JSPLIB.
 
 Al 7 dicembre, dopo la divisione in tre pacchetti: 108 test. Senza la cartella `Dataset` 6 sono
-saltati. `m2/tests/test_teacher.py::test_never_worse_than_dispatching_rules[PA]` fallisce circa
+saltati. Con il banco, il pilota e l'integrazione nel servizio (fase 3): 142 test, 6 saltati. `m2/tests/test_teacher.py::test_never_worse_than_dispatching_rules[PA]` fallisce circa
 una volta su tre: il lower bound di CP-SAT supera il costo del piano, probabilmente per i
 coefficienti interi dell'obiettivo (`teacher.py`, `SCALE`) e per i risultati non ripetibili con più
 thread. Il problema c'era già prima dello spostamento.
 
 ## Servizio HTTP (contratto B)
 
-`dispatcher/service.py` espone `/optimize`, `/validate` e `/health` per il backend. Finché la
-policy M2 non è addestrata, `/optimize` risponde `status = FALLBACK`: prova EDD e ATC (con
-k = 0,5 / 1 / 2 / 4) e restituisce il piano col costo composto più basso secondo gli
-`objective_weights` della richiesta. Le durate nulle sono stimate con la media degli altri modi
+`dispatcher/service.py` espone `/optimize`, `/validate` e `/health` per il backend. Con la
+variabile `FLOWSYNC_POLICY_MODEL` che indica un modello pubblicato, il servizio carica la policy
+M2 all'avvio e `/optimize` restituisce il piano più economico, secondo gli `objective_weights`
+della richiesta, tra quelli della policy (pesi della richiesta e delle tre varianti del backend) e
+quelli di EDD e ATC con k = 0,5 / 1 / 2 / 4 (decisioni P5–P8):
+
+- vince la policy: `status = OK`, `solver = POLICY`, `model_versions.policy` con la versione;
+- vince una regola: `status = OK`, `solver = ATC` o `EDD`, con un warning;
+- la policy va in errore: `status = FALLBACK`, `fallback_reason = ERROR`.
+
+`confidence` resta nullo e `min_confidence` non si applica (P6). Senza policy `/optimize` risponde
+`status = FALLBACK` col piano della regola migliore; `/health` mostra in `models_loaded` la
+versione caricata. Le durate nulle sono stimate con la media degli altri modi
 dell'attività (o 60 minuti) e compaiono in `context_adjustments` con `source = DEFAULT_ESTIMATE`.
 `options.solver` (`ATC` | `EDD`) è un'estensione del contratto per chiedere una regola precisa:
 il backend la usa per le baseline mostrate accanto ai tre piani.
@@ -263,7 +332,10 @@ il backend la usa per le baseline mostrate accanto ai tre piani.
 ```bash
 pip install -e ".[dev,service]"
 uvicorn dispatcher.service:app --port 8000           # documentazione su http://localhost:8000/docs
+FLOWSYNC_POLICY_MODEL="$(cd ../../dati/modelli/pubblicati/m2-lgbm-1.0.0 && pwd)" \
+    uvicorn dispatcher.service:app --port 8000       # con la policy M2 (servono anche ".[train]")
 ```
 
 Con la variabile `FLOWSYNC_AI_SERVICE_KEY` impostata, ogni chiamata deve avere l'header
-`X-Service-Key` uguale (`/health` resta libero). Test: `dispatcher/tests/test_service.py`.
+`X-Service-Key` uguale (`/health` resta libero). Test: `dispatcher/tests/test_service.py`,
+`dispatcher/tests/test_portfolio.py` e, con un modello vero, `m2/tests/test_ranker.py`.

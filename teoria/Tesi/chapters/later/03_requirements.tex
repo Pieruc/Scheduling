@@ -9,9 +9,10 @@ chapter also records, for each requirement, how far the three parts of the syste
 
 \status{The requirements are stable: they were fixed with the mockups and revised when the
 screens were built. Table~\ref{tab:fr} shows, requirement by requirement, what is done in the
-frontend, in the backend and in the AI. On 26 November 2026 the backend covers every requirement
-of the frontend; what is missing is the integration of the two (the frontend still runs on its
-mock) and the trained models of the AI.}
+frontend, in the backend and in the AI. On 26 November 2026 the backend covered every requirement
+of the frontend; the frontend was checked against the real backend on 27 November, and the
+column FE of the table has not been revised since. In the AI, the policy M2 and the comparison
+with the rules are done (7 December); the model M1 is missing.}
 
 \section{Elicitation and main decisions}
 \label{sec:elicitation}
@@ -81,7 +82,7 @@ not started, and an empty cell when the part is not involved.
 
 {\small
 \begin{longtable}{@{}lp{1.5cm}p{6.8cm}cccc@{}}
-  \caption{Functional requirements and their state on 26 November 2026}
+  \caption{Functional requirements and their state on 26 November 2026 (column AI: 7 December 2026)}
   \label{tab:fr}\\
   \toprule
   \textbf{ID} & \textbf{Actor} & \textbf{Requirement} & \textbf{Prio.} & \textbf{FE} &
@@ -136,8 +137,8 @@ not started, and an empty cell when the part is not involved.
   \midrule
   \multicolumn{7}{@{}l}{\emph{Optimisation}} \\
   FR-28 & System & Estimate missing durations and setups, with their uncertainty (M1) & Must & & P & -- \\
-  FR-29 & System & Build plans with the learned policy (M2), feasible by construction & Must & & D & P \\
-  FR-30 & System & Fall back to CP-SAT, ATC or EDD on error or low confidence, and say which solver produced the plan & Must & M & D & P \\
+  FR-29 & System & Build plans with the learned policy (M2), feasible by construction & Must & & D & D \\
+  FR-30 & System & Return the plan of ATC or EDD when the policy fails or when the rule gives a cheaper plan, and say which solver produced the plan & Must & M & D & D \\
   \bottomrule
 \end{longtable}
 }

@@ -6,11 +6,11 @@ responsibility of each, the data they store and the contracts through which they
 How each block is implemented is described in Chapter~\ref{chap:implementation}.
 
 \status{The architecture is defined and the contracts between the blocks are agreed (version
-1.1 of the public API). Implemented so far: the database schema; the Security, Configuration and
-Orders modules of the backend; the frontend, against a mock of the backend; and the offline part
-of the training pipeline up to the dataset of M2. Not built yet: the Planning, Decisions,
-Execution, Audit and AI Client modules of the backend, the AI service, the training of the
-models, the model storage and the deployment of the whole system.}
+1.2). Implemented so far: the database schema and every module of the backend; the frontend,
+checked against the real backend; the training pipeline up to the training, evaluation and
+publication of a pilot of M2; and the AI service, which uses the published policy. Not built yet:
+the context model M1, the graph neural network for M2, the model storage, the automatic loading of
+the active model from the registry, and the deployment of the whole system.}
 
 \section{Overview}
 \label{sec:overview}
@@ -155,16 +155,17 @@ same identifier returns the same result.
 The training pipeline runs offline and produces the models used by the AI service. Its stages
 are: converters of benchmarks and event logs into a common schema, instance generator, CP-SAT
 teacher, dataset builder, training of the policy M2 and of the context model M1, evaluation and
-model publisher (Section~\ref{sec:imitation}). The stages up to the dataset builder are
-implemented, except the converter of the event logs; training, evaluation of the models and
-publisher come next. The storage will keep three kinds of versioned data: model artefacts,
-training datasets, and process logs and benchmarks; today datasets and teacher solutions are
-versioned files with a manifest.
+model publisher (Section~\ref{sec:imitation}). The stages are implemented for the pilot of M2
+(Sections~\ref{sec:m2-pilot} and~\ref{sec:model-publication}); the converter of the event logs and
+the training of M1 come next. The storage will keep three kinds of versioned data: model
+artefacts, training datasets, and process logs and benchmarks; today datasets, teacher solutions
+and models are versioned files with a manifest or a description, outside the code repository.
 
-A model version will be published only if the evaluation judges it not worse than the dispatching
-rules ATC and EDD. Publishing a version means storing its artefact and registering it in the
-database (the table already exists), with its metrics and the dataset it was trained on; at most
-one version per model is active. Since every plan records the version of the models that produced it, and every model
+A model version is published as active only if the evaluation judges it not worse than the
+dispatching rules ATC and EDD. Publishing a version means storing its artefact and registering it
+in the database, with its metrics and the dataset it was trained on; at most one version per model
+is active. Today the publisher writes the artefact and the registration statement, which is run on
+the database by hand, and the AI service loads the model named in its configuration. Since every plan records the version of the models that produced it, and every model
 records its dataset, each plan can be traced back to the data from which the model learned.
 % TODO: storage technology for models and datasets (e.g. MinIO) once chosen.
 
@@ -249,13 +250,15 @@ by M1, KPIs, warnings). Model registration is a database record per published ve
 metrics, dataset and state. The instance schema is the format shared by benchmarks, generated
 instances and real requests, so that the model sees in production the same structure on which it
 was trained (Section~\ref{sec:instance-schema}). The full definitions are kept in the contracts
-document of the repository; contract D is implemented by the AI module, contracts B and C will be
-implemented with the AI service and the model publisher.
+document of the repository; contracts B and D are implemented by the AI module and the backend,
+contract C by the publisher of the models. Version~1.2 of the contracts (7 December 2026)
+describes the answers of the AI service once the policy is loaded: the plan of a rule is returned
+with an \emph{OK} status when it costs less than the plan of the policy, the confidence is empty,
+and a low confidence never triggers a fallback (Section~\ref{sec:portfolio}). It also settles one
+open point: the three plans come from three calls with different weights.
 
-% TODO: open points of the contracts: CP-SAT in the online fallback, polling versus WebSocket or
-% server-sent events for the state of a request, OpenAPI documents generated from the code and
-% compared with the contracts, and whether the AI service returns
-% the three plans in one call or in three calls with different weights.
+% TODO: open points of the contracts: polling versus WebSocket or server-sent events for the state
+% of a request, OpenAPI documents generated from the code and compared with the contracts.
 
 \section{Deployment}
 \label{sec:deployment}

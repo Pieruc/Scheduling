@@ -12,8 +12,10 @@ mock: the interpretation of a text request (the language model), the computation
 plans and of the comparison with the rules (the AI service and the planning module of the
 backend), and the alerts, executions and audit records (the corresponding backend modules). Their
 behaviour in this chapter is therefore the behaviour that the interface expects; it will be
-checked again when the real components replace the mock. Login, registration, master data and
-orders already have a real counterpart in the backend.}
+checked again when the real components replace the mock. Since 27 November every area of the
+interface has also been checked against the real backend, which now computes the three plans with
+the AI service (policy M2 and rules); the interpretation of a text request is done with rules,
+without a language model.}
 
 \section{Design principles}
 \label{sec:ui-principles}

@@ -119,7 +119,7 @@ Password: `demo`. Con il backend finto del frontend si entra anche lasciando i c
 
 | Documento | Contenuto |
 |---|---|
-| [`teoria/Tesi/`](teoria/Tesi/) | Relazione in LaTeX (inglese), scritta mentre il progetto va avanti: ogni capitolo dice cosa è fatto. I capitoli *User guide* e *Developer guide* sono il manuale d'uso e la guida per chi sviluppa ed estende FlowSync |
+| [`teoria/Tesi/`](teoria/Tesi/) | Relazione in LaTeX (inglese), scritta mentre il progetto va avanti: ogni capitolo dice cosa è fatto. [`CRONOLOGIA.md`](teoria/Tesi/CRONOLOGIA.md) registra cosa è successo e quando, e cosa manca ancora nella tesi. I capitoli *User guide* e *Developer guide* sono il manuale d'uso e la guida per chi sviluppa ed estende FlowSync |
 | [`CONTRATTI_API.md`](CONTRATTI_API.md) | Contratti tra frontend, backend, AI e pipeline |
 | [`progetto/UML/Spiegazione_architettura_VPP.txt`](progetto/UML/Spiegazione_architettura_VPP.txt) | Spiegazione del diagramma dei componenti (Visual Paradigm) |
 | [`code/frontend/FRONTEND_STRUTTURA.md`](code/frontend/FRONTEND_STRUTTURA.md) | Struttura e scelte del frontend |

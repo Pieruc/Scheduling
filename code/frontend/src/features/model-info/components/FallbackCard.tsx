@@ -3,32 +3,35 @@ import { Card } from '@/components/Card'
 import { formatPercent } from '@/lib/format'
 import styles from './modelInfo.module.css'
 
-const CHAIN = [
+const SOURCES = [
   { name: 'AI · Policy', detail: 'di norma' },
-  { name: 'CP-SAT', detail: 'ottimizzatore esatto' },
-  { name: 'Regola ATC', detail: 'priorità e scadenze' },
-  { name: 'Regola EDD', detail: 'scadenza più vicina' },
+  { name: 'Regole ATC / EDD', detail: 'se costano meno, o se la policy non risponde' },
 ]
 
-/** Quando e quanto spesso il piano non viene dall'AI */
+/**
+ * Da dove vengono i piani (decisioni P5 e P6 della parte AI): per ogni richiesta il servizio
+ * costruisce i piani della policy e delle regole e tiene il più economico. Niente CP-SAT in
+ * esercizio e niente soglia di confidenza.
+ */
 export function FallbackCard({ status }: { status: ModelsStatus }) {
   const p = status.plansBySolver
-  const total = p.POLICY + p.CP_SAT + p.ATC + p.EDD
+  const total = p.POLICY + p.ATC + p.EDD
   const share = (n: number) => (total > 0 ? ` · ${formatPercent(n / total)}` : '')
   const tiles = [
     { label: 'Piani dall’AI', value: p.POLICY },
-    { label: 'Riserva CP-SAT', value: p.CP_SAT },
-    { label: 'Riserva ATC / EDD', value: p.ATC + p.EDD },
+    { label: 'Piani dalle regole ATC / EDD', value: p.ATC + p.EDD },
   ]
 
   return (
-    <Card title="Cosa succede se l’AI non è sicura">
+    <Card title="Da dove vengono i piani">
       <p className={styles.text}>
-        Sotto il {formatPercent(status.confidenceThreshold)} di confidenza, o se il servizio AI non
-        risponde, il piano viene calcolato con un metodo di riserva, nell’ordine:
+        Per ogni richiesta il servizio AI costruisce i piani con la policy e con le regole classiche
+        ATC ed EDD, e tiene il più conveniente secondo i pesi scelti: il piano proposto non è mai
+        peggiore di quello delle regole. Se il servizio AI non risponde, la richiesta non parte e si
+        riprova più tardi.
       </p>
       <ol className={styles.chain}>
-        {CHAIN.map((step, i) => (
+        {SOURCES.map((step, i) => (
           <li key={step.name} className={i === 0 ? styles.chainFirst : undefined}>
             <span className={styles.chainName}>{step.name}</span>
             <span className={styles.chainDetail}>{step.detail}</span>

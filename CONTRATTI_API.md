@@ -1,7 +1,9 @@
 # Contratti API - P06 Scheduling con AI
 
 Documento di riferimento per le interfacce tra i blocchi dell'architettura
-(vedi `Spiegazione_architettura_VPP.txt`). Versione contratti: **v1.1 (bozza, 25/11/2026)**: la parte A include le richieste del frontend.
+(vedi `Spiegazione_architettura_VPP.txt`). Versione contratti: **v1.2 (bozza, 07/12/2026)**: la parte A include le richieste del frontend;
+v1.2 descrive le risposte di `/optimize` con la policy M2 caricata (B.2) e la sua pubblicazione (C), e toglie
+CP-SAT e la soglia di confidenza da `/models/status` (A.7, 09/12/2026).
 
 ```
  Frontend (React)   ──[A: REST pubblica /api/v1, JWT]──> Backend (Spring Boot)
@@ -392,7 +394,7 @@ una nuova richiesta: 3 piani e confronto con ATC/EDD; la richiesta porta `resche
 |--------|------|-------|-------------|
 | GET | `/models/active` | tutti | Versione attiva di M1 e M2 + metriche |
 | GET | `/models` | ADMIN | Storico versioni |
-| GET | `/models/status` | tutti | Servizi attivi e uso del metodo di riserva *(v1.1)* |
+| GET | `/models/status` | tutti | Servizio AI attivo e quanti piani vengono dalla policy e dalle regole *(v1.1, v1.2)* |
 
 ```json
 // GET /models/active  (datasetVersion, specVersion e le metriche segnate: v1.1)
@@ -410,9 +412,15 @@ una nuova richiesta: 3 piani e confronto con ATC/EDD; la richiesta porta `resche
     "metrics": { "gapVsCpSat": 0.036 } } ]
 
 // GET /models/status -> 200
-{ "aiServiceUp": true, "cpSatAvailable": true, "confidenceThreshold": 0.6, "days": 30,
-  "plansBySolver": { "POLICY": 39, "CP_SAT": 2, "ATC": 1, "EDD": 0 } }
+{ "aiServiceUp": true, "days": 30,
+  "plansBySolver": { "POLICY": 39, "ATC": 1, "EDD": 0 } }
 ```
+
+*(v1.2)* `cpSatAvailable`, `confidenceThreshold` e `plansBySolver.CP_SAT` non ci sono più. CP-SAT si usa solo
+offline, come teacher; il servizio non applica una soglia di confidenza ma restituisce il piano più economico tra
+policy e regole (B.2). `plansBySolver` conta i piani degli ultimi `days` giorni per solutore: un piano `ATC` o `EDD`
+viene da una regola che costava meno della policy, o dalla policy in errore. Se il servizio AI non risponde, la
+richiesta fallisce con `AI_UNAVAILABLE`: il backend non calcola piani da solo.
 
 Nessun endpoint di scrittura: un modello si pubblica solo dalla pipeline (contratto C).
 
@@ -494,7 +502,7 @@ Documento autosufficiente e indipendente dal dominio: l'AI non conosce il DB.
     "time_limit_ms": 5000,
     "allow_fallback": true,
     "fallback_chain": ["CP_SAT", "ATC", "EDD"],    // CP_SAT ancora da confermare
-    "min_confidence": 0.6,                         // sotto soglia -> fallback
+    "min_confidence": 0.6,                         // v1.2: non si applica alla policy M2 (vedi B.2)
     "seed": 42,
     "solver": null                                 // v1.1: "ATC" | "EDD" forza una regola (baseline di A.4)
   }
@@ -553,12 +561,35 @@ Garanzie del contratto:
 - Il servizio risponde entro `time_limit_ms` + margine; l'AI Client usa un timeout
   leggermente maggiore.
 
+*(v1.2)* Con la policy M2 caricata e `options.solver` nullo il servizio costruisce i piani della
+policy (con i pesi della richiesta e con quelli delle tre varianti) e quelli di EDD e ATC, e
+restituisce il più economico secondo gli `objective_weights` della richiesta
+(`code/ai/docs/decisioni.md`, P5–P8):
+
+| Caso | `status` | `solver` | `model_versions` |
+|---|---|---|---|
+| vince un piano della policy | `OK` | `POLICY` | `{"policy": "m2-lgbm-1.0.0"}` |
+| vince una regola (con un warning) | `OK` | `ATC` o `EDD` | `{}` |
+| la policy va in errore | `FALLBACK`, `fallback_reason = ERROR` | `ATC` o `EDD` | `{}` |
+| nessuna policy caricata | `FALLBACK`, `fallback_reason = ERROR` | `ATC` o `EDD` | `{}` |
+
+`confidence` è `null`: la confidenza della policy non predice la qualità del piano, quindi
+`min_confidence` e `LOW_CONFIDENCE` non si applicano. La garanzia che la soglia doveva dare
+(non restituire un piano peggiore delle regole) la dà la scelta del piano più economico. Con
+`allow_fallback = false` gli ultimi due casi rispondono 503.
+
 ### B.3 `GET /health`
 
 ```json
 { "status": "UP", "models_loaded": { "context": "m1-context-1.1.0", "policy": "m2-policy-1.3.0" },
   "cp_sat_available": true }
 ```
+
+*(v1.2)* `cp_sat_available` è solo informativo (dice se OR-Tools è installato, per il teacher): `/optimize` non usa
+CP-SAT e il backend non lo legge più.
+
+*(v1.2)* `models_loaded` riporta solo i modelli caricati davvero: `{}` senza policy (il servizio
+parte lo stesso e usa le regole), `{"policy": "m2-lgbm-1.0.0"}` con la policy.
 
 ### B.4 Comportamento dell'AI Client (Resilience4j)
 
@@ -598,6 +629,12 @@ quale artefatto caricare.
 Regole: una sola versione `ACTIVE` per componente; una versione diventa `ACTIVE`
 solo se l'Evaluation la giudica non peggiore di ATC/EDD.
 
+*(v1.2)* Il Model Publisher è `python -m m2.ranker publish` (da `code/ai`): scrive questo record in
+`model_version.json` e l'INSERT per la tabella `model_version` (`model_name = 'M2_POLICY'`) in
+`model_version.sql`, accanto al modello in `dati/modelli/pubblicati/<version>/`; `artifact_uri` è
+relativo a `dati/`. L'INSERT si esegue a mano sul database del backend. Il servizio carica il
+modello indicato dalla variabile `FLOWSYNC_POLICY_MODEL`, non legge ancora la tabella.
+
 ---
 
 ## D. Unified Instance Schema (Converters -> Generator / Evaluation)
@@ -623,5 +660,6 @@ vede in produzione esattamente la stessa struttura su cui è stato addestrato.
 3. Polling vs WebSocket/SSE per lo stato della richiesta (per ora polling su `GET /plan-requests/{id}`).
 4. Schema OpenAPI: generare `openapi.yaml` da Spring (springdoc) e da FastAPI
    (automatico) e confrontarlo con questo documento.
-5. Come l'AI produce i 3 piani: tre chiamate a `/optimize` con pesi diversi, oppure una
-   chiamata che restituisce più piani (estensione di B.2). Il contratto A non cambia.
+5. ~~Come l'AI produce i 3 piani~~ (v1.2): tre chiamate a `/optimize` con pesi diversi, come fa
+   già il backend; in ogni chiamata il servizio sceglie tra piani della policy e delle regole
+   (B.2). Il contratto A non cambia.

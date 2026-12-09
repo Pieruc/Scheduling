@@ -128,9 +128,9 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
 - **Operatore**: `department` è il reparto dell'utente (prima era il nome della sua risorsa).
 - Test nuovi: `InterpretPeriodTest` (5), un test di integrazione in `PlanningApiTest` (fermi, commesse pianificate,
   periodo della ripianificazione), controlli del reparto in `AuthApiTest` e `PlanningApiTest`.
-  **Da eseguire:** `mvn test` (il totale atteso è 93).
+  `mvn test` eseguito l'8 dicembre 2026 (già con il seed V106): 93 test, tutti verdi.
 
-*Tesi, da aggiornare quando i test passano:*
+*Tesi, da aggiornare (i test passano dall'8 dicembre):*
 - `later/06_implementation`: V11 nella tabella delle migrazioni (undici migrazioni); paragrafo sulla
   ripianificazione (periodo da adesso, fermo legato alla richiesta); commesse già pianificate; interpretazione del
   testo; tabella dei test con i nuovi totali; tra i difetti, quelli trovati dalle prove del frontend.
@@ -148,3 +148,42 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
   `p06_ai.service` da `src/ai`): cambiano solo i commenti di `application.yml` e il README.
 
 *Tesi:* `later/10_developer_guide` (struttura della repo e comandi).
+
+## 8 dicembre 2026: scenario della demo
+
+*(senza commit)*
+- Seed **V106** (solo `dev` e test): scenario per la demo del 18 dicembre. Sei commesse nuove (C-105…C-110, acciaio
+  e inox, due colori in verniciatura, scadenze strette a inizio settimana), scadenze di C-101…C-103 e fermo della
+  CNC 2 riportati nella settimana dopo quella in cui il seed si applica, e la riga `model_version` della policy
+  `m2-lgbm-1.0.0` già ACTIVE (le metriche su test soddisfano la regola di attivazione del pubblicatore).
+- Motivo: con le sole C-101…C-104 i tre piani e le due regole davano lo stesso Gantt, e la pagina *Modello AI* non
+  aveva un modello attivo.
+- Prova del 8/12 col servizio AI con la policy (REQ-0002, testo «Pianifica C-101…C-103 e C-105…C-110 per la
+  prossima settimana», cursori 5/5/2): tre piani con `solver = POLICY`. Economico: 2 commesse in ritardo, 150 min di
+  setup. Bilanciato e Rapido (uguali): 2 in ritardo, 210 min di setup, costo stimato 4.250 €. ATC: 3 in ritardo,
+  250 min di setup. EDD: 5 in ritardo, 230 min di setup. Il piano della policy lascia in ritardo solo C-108 e C-110
+  (priorità bassa); in minuti non pesati però ATC ha un po' meno ritardo (840 contro 875), perché l'obiettivo è il
+  ritardo pesato.
+- README: riga di V106 e paragrafo sullo scenario; corretta la tabella dei seed (il testo di V104 era finito nella
+  riga di V105).
+
+*Tesi:* `later/06_implementation` (seed V106 nella tabella delle migrazioni), `later/07_evaluation` o
+`03_gantt` (la demo del 18 dicembre, se se ne riportano i numeri).
+
+## 9 dicembre 2026: niente CP-SAT né soglia di confidenza in `/models/status`
+
+*(senza commit)*
+- `GET /models/status` non restituisce più `cpSatAvailable` né `confidenceThreshold`, e `plansBySolver` conta solo
+  `POLICY`, `ATC` ed `EDD` (contratto A.7, v1.2). Il backend non legge più `cp_sat_available` dal `/health` del
+  servizio AI (B.3 lo dice solo informativo).
+- Motivo: la pagina *Modello AI* mostrava "CP-SAT disponibile" e una catena di riserva "AI → CP-SAT → ATC → EDD"
+  sotto il 60% di confidenza. Non è più vero: CP-SAT si usa solo offline come teacher, e il servizio restituisce il
+  piano più economico tra policy e regole senza soglia (decisioni P5 e P6 della parte AI).
+- Frontend (parte di Mattia, modifica concordata con Alessio): tolto il badge CP-SAT; la scheda della riserva ora si
+  chiama "Da dove vengono i piani" e spiega la scelta tra policy e regole; corretto il testo "i nuovi piani usano il
+  metodo di riserva" quando il servizio AI è giù (in realtà la richiesta fallisce con `AI_UNAVAILABLE`).
+- `PlanningApiTest` controlla che i due campi e `plansBySolver.CP_SAT` non ci siano più. `mvn test` del 9 dicembre:
+  93 test, tutti verdi; `npm run build` e `npm run lint` del frontend senza errori.
+
+*Tesi:* nessun capitolo cita i due campi; `later/05b_functionalities` (tabella delle pagine) parla ancora di
+"fallback chain" per la pagina del modello: è di Mattia.

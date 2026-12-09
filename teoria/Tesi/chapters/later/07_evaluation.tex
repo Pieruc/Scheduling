@@ -4,11 +4,11 @@
 This chapter reports the experiments carried out on the AI module. The full record, with dates
 and commands, is kept in the experiment log of the repository.
 
-\status{The results below concern the components built so far: the instance generator, the
-dispatching rules, the CP-SAT teacher and the training dataset of M2. They show that the
-baselines and the training data are sound and that there is room for a learned policy to beat
-ATC. The evaluation of the models themselves (M2 against ATC and EDD, M1 on the event logs) and
-of the response time of the AI service will be added when those parts exist.}
+\status{The results below concern the instance generator, the dispatching rules, the CP-SAT
+teacher, the training dataset of M2, the pilot of the policy M2 (the verdict of milestone M1) and
+the plan returned by the AI service. Not evaluated yet: the model M1, the graph neural network for
+M2, the generalisation to larger instances and to the benchmarks, and the response time of the
+whole system.}
 
 \section{Methodology}
 \label{sec:methodology}
@@ -49,8 +49,25 @@ makespan from the best known value. On the generated instances it is measured by
 tardiness and by the cost of Section~\ref{sec:objective}, which combines makespan, weighted
 tardiness and setup with the objective weights of the instance. Every plan is verified by the
 feasibility checker before it is counted.
-% TODO [Gantt 10, P1, 30 Nov-11 Dec 2026 - Pilot]: metrics of M2: cost and weighted tardiness
-% against ATC/EDD, share of instances where M2 wins, response time; test set of the dataset.
+
+\paragraph{Protocol for the policy.} A policy is evaluated by letting it build, in the
+dispatcher, the plan of every instance of a split of the dataset, and by measuring the cost of the
+finished plan. The share of steps in which the policy ranks the move of the teacher first
+(\emph{top-1 accuracy}) is reported too, but it is secondary: a wrong move at the beginning of a
+plan can cost more than many wrong moves at the end, and two different moves can lead to plans of
+equal cost. The plan is compared with EDD, with ATC for $K = 0.5, 1, 2, 4$, with the \emph{best
+rule} (the cheapest of these five plans on each instance), with the teacher and with the replay of
+the teacher. The main threshold is the best rule, not ATC: it is the plan that the AI service
+returned before the policy existed, so a policy that beats only ATC would make the service worse.
+The comparison with a reference is the geometric mean, over the instances, of the ratio between
+the cost of the policy and the cost of the reference, minus one: a negative value means that the
+policy is cheaper. The arithmetic mean of the relative differences was discarded, because a few
+instances in which the reference costs almost nothing dominate it
+(Section~\ref{sec:eval-bench}). The median of the ratios and the share of instances in which the
+policy is strictly cheaper (\emph{win rate}, with differences below $10^{-6}$ counted as ties)
+are reported as well; an infeasible plan counts as a loss. The time per plan includes the
+dispatcher and the policy. All choices (hyperparameters, models, variants of the method) are made
+on the validation set; the test set is used once, for the verdict of a milestone.
 % TODO [Gantt 11, P1, 7-23 Dec 2026 - M1 context]: metrics of M1: MAE, coverage of the prediction
 % intervals.
 
@@ -164,14 +181,177 @@ non-optimal teacher solution. The replay is still 26.0\% (FACTORY) and 30.3\% (P
 the best rule. This is the upper limit of what a perfect imitator can achieve with this
 dispatcher, and the target for the policy M2.
 
-% TODO [Gantt 10 / Milestone M1, 11 Dec 2026 - Pilot outcome]: results of M2 against EDD, ATC and
-% CP-SAT on the test set; go / no-go decision.
+\subsection{Evaluation bench: the margin for the policy}
+\label{sec:eval-bench}
+
+Before training any model, the bench was run with the rules alone, on the 64 validation and the
+49 test instances of the dataset (Table~\ref{tab:margin}). Two checks validate the bench: ATC run
+as a policy reproduces exactly the costs of the rule run directly, and the best rule coincides
+with the plan of the AI service without the policy.
+
+\begin{table}[htpb]
+  \centering
+  \small
+  \begin{tabular}{@{}llrrr@{}}
+    \toprule
+    \textbf{Split} & \textbf{Profile} & \textbf{\shortstack[r]{ATC $K=2$\\vs best rule}}
+      & \textbf{\shortstack[r]{Best rule\\vs teacher}} & \textbf{\shortstack[r]{Replay\\vs best rule}} \\
+    \midrule
+    Validation & FACTORY & $+13.3\%$ & $+32.3\%$ & $-23.2\%$ \\
+               & PA      & $+29.0\%$ & $+60.2\%$ & $-37.0\%$ \\
+               & all     & $+20.9\%$ & $+45.6\%$ & $-30.4\%$ \\
+    \addlinespace
+    Test       & FACTORY & $+20.6\%$ & $+49.4\%$ & $-30.6\%$ \\
+               & PA      & $+23.0\%$ & $+74.5\%$ & $-41.5\%$ \\
+               & all     & $+21.9\%$ & $+62.2\%$ & $-36.6\%$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Margin for the policy: geometric mean of the cost ratios per instance}
+  \label{tab:margin}
+\end{table}
+
+No single rule dominates: on the validation set the best rule is ATC with $K=0.5$ on 23
+instances, with $K=1$ and $K=2$ on 12 each, EDD on 9 and ATC with $K=4$ on 8. The best rule costs
+about 21\% less than ATC with $K=2$ alone, so beating ATC with its default parameter is not
+enough. A perfect imitator would be 30--37\% cheaper than the best rule: the margin exists, and
+it is wider on PA. A policy that picks a random candidate costs 123\% more than the best rule on
+the validation set and 130\% more on the test set; its top-1 accuracy is 16.4\% and 19.6\%.
+
+The arithmetic mean was discarded after this run. On the validation set the arithmetic mean of the
+differences between ATC ($K=2$) and the teacher is $+135\%$, while the median is $+36\%$ and the
+geometric mean $+76\%$: the arithmetic mean is driven by three PA instances in which the teacher
+costs less than 0.13 and ATC 10 to 20 times as much.
+
+\subsection{Pilot policy and milestone M1}
+\label{sec:eval-m1}
+
+The pilot of Section~\ref{sec:m2-pilot} was chosen on the validation set and evaluated once on the
+test set (Table~\ref{tab:pilot}). Training takes about 5 seconds per configuration. The 18
+configurations of the grid reach a top-1 accuracy between 51.5\% and 52.4\% on the validation set
+and cost between 7.2\% and 11.9\% less than the best rule: with 64 instances the differences
+between them are within the noise, and the model is not sensitive to its hyperparameters.
+
+\begin{table}[htpb]
+  \centering
+  \small
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    \textbf{Split} & \textbf{Profile} & \textbf{Inst.} & \textbf{\shortstack[r]{vs best rule\\(median)}}
+      & \textbf{Wins} & \textbf{\shortstack[r]{vs ATC\\$K=2$}} & \textbf{\shortstack[r]{vs\\teacher}}
+      & \textbf{ms} \\
+    \midrule
+    Validation & FACTORY & 32 & $-0.8\%$ ($-4.0\%$)   & 59\% & $-12.4\%$ & $+31.2\%$ & 9 \\
+               & PA      & 32 & $-21.7\%$ ($-6.0\%$)  & 66\% & $-39.3\%$ & $+25.4\%$ & 23 \\
+               & all     & 64 & $-11.9\%$ ($-4.7\%$)  & 62\% & $-27.1\%$ & $+28.3\%$ & 16 \\
+    \addlinespace
+    Test       & FACTORY & 23 & $-1.8\%$ ($-4.3\%$)   & 70\% & $-18.5\%$ & $+46.7\%$ & 9 \\
+               & PA      & 26 & $-19.2\%$ ($-14.8\%$) & 81\% & $-34.3\%$ & $+41.0\%$ & 18 \\
+               & all     & 49 & $-11.4\%$ ($-8.2\%$)  & 76\% & $-27.3\%$ & $+43.7\%$ & 14 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Pilot policy M2 against the references: geometric mean (and median) of the cost
+           ratios, share of instances in which the policy is cheaper than the best rule, and
+           time per plan}
+  \label{tab:pilot}
+\end{table}
+
+On the test set the pilot is also cheaper than ATC with $K=2$ on 88\% of the instances and than
+EDD on 94\%; its top-1 accuracy is 50.2\% (47.9\% without the steps that have a single
+candidate). The features with the largest gain in the model are the waiting time before the start
+of the candidate (32\%), whether it is the fastest mode (14\%), the slack (7\%), the progress of
+the schedule (6\%), the remaining work in the job, the rank of the completion time, the number of
+candidates and the relative ATC index (5\% each).
+
+\paragraph{Verdict of milestone M1.} The criterion, fixed before the evaluation
+(Section~\ref{sec:progress}), asks for no infeasible plan, a negative geometric mean with respect
+to the best rule and a win rate above one half, all on the test set. The pilot produces no
+infeasible plan, costs 11.4\% less than the best rule and is cheaper on 75.5\% of the instances:
+it meets the criterion.
+
+The gain is almost entirely on PA; on FACTORY the pilot wins on 70\% of the test instances but
+saves only 1.8\% on average. The replay of the teacher is still about 40\% cheaper than the
+pilot: this is the room left for the graph neural network and for DAgger. Validation and test
+agree on the sign and on the order of magnitude of every comparison.
+
+\subsection{Three variants}
+\label{sec:eval-variants}
+
+For each test instance the pilot built the three plans with the weights of the economic, balanced
+and fast variants of the backend (Section~\ref{sec:pipeline}). EDD and ATC ignore the weights and
+give three identical plans. The pilot reacts to the weights, but not enough
+(Table~\ref{tab:variants}): the plan of a variant is the best of the three according to its own
+weights in less than half of the instances. On the validation set the shares are similar (91\% not
+all equal, 44\% best for its own weights). This result motivated the choice of the returned plan
+of Section~\ref{sec:portfolio}.
+
+\begin{table}[htpb]
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    \textbf{Profile} & \textbf{\shortstack[r]{Not all\\equal}} & \textbf{\shortstack[r]{All\\different}}
+      & \textbf{\shortstack[r]{Best for\\own weights}} & \multicolumn{3}{c}{\textbf{vs best rule}} \\
+    & & & & \textbf{Econ.} & \textbf{Bal.} & \textbf{Fast} \\
+    \midrule
+    FACTORY & 96\% & 57\% & 46\% & $-6.3\%$  & $-5.9\%$  & $-9.0\%$ \\
+    PA      & 88\% & 73\% & 44\% & $-12.9\%$ & $-13.9\%$ & $-9.7\%$ \\
+    all     & 92\% & 65\% & 45\% & $-9.9\%$  & $-10.2\%$ & $-9.4\%$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{The three variants built by the pilot on the test set. The cost of each variant is
+           compared with the best rule computed with the same weights.}
+  \label{tab:variants}
+\end{table}
+
+\subsection{Plan returned by the AI service}
+\label{sec:eval-portfolio}
+
+The plan returned by the service is the cheapest of a portfolio of plans of the policy and of the
+rules (Section~\ref{sec:portfolio}). Since it is a design choice made after the verdict of M1, it
+was measured on the validation set only (Table~\ref{tab:portfolio}).
+
+\begin{table}[htpb]
+  \centering
+  \small
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    \textbf{Plan} & \textbf{Profile} & \textbf{\shortstack[r]{vs best\\rule}} & \textbf{\shortstack[r]{Wins /\\ties}}
+      & \textbf{\shortstack[r]{vs ATC\\$K=2$}} & \textbf{\shortstack[r]{vs\\teacher}} & \textbf{ms} \\
+    \midrule
+    Policy    & FACTORY & $-0.8\%$  & 59\% / 0\%  & $-12.4\%$ & $+31.2\%$ & 8 \\
+              & PA      & $-21.7\%$ & 66\% / 0\%  & $-39.3\%$ & $+25.4\%$ & 20 \\
+              & all     & $-11.9\%$ & 62\% / 0\%  & $-27.1\%$ & $+28.3\%$ & 14 \\
+    \addlinespace
+    Portfolio & FACTORY & $-12.9\%$ & 75\% / 25\% & $-23.1\%$ & $+15.2\%$ & 43 \\
+              & PA      & $-26.3\%$ & 84\% / 16\% & $-42.9\%$ & $+18.0\%$ & 113 \\
+              & all     & $-19.9\%$ & 80\% / 20\% & $-33.7\%$ & $+16.6\%$ & 78 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Plan of the policy alone and plan returned by the AI service (portfolio), on the 64
+           validation instances with their own objective weights}
+  \label{tab:portfolio}
+\end{table}
+
+The portfolio is never worse than the best rule and saves 8 more points than the policy alone,
+mostly on FACTORY, where the gain goes from 0.8\% to 12.9\%. The ties (20\%) are the instances in
+which no plan of the policy is cheaper than the best rule. The returned plan comes
+from the policy with the weights of the request on 21 instances out of 64, from the policy with
+the weights of another variant on 31 (economic 15, fast 8, balanced 8), from ATC on 10 and from
+EDD on 2. With the weights of the three variants instead of those of the instances, the policy
+alone costs 9.1\%, 6.2\% and 5.8\% less than the best rule (economic, balanced, fast) and the
+portfolio 15.2\%, 15.1\% and 9.4\% less.
+
+More than half of the returned plans come from the policy run with weights different from those
+of the request: the pilot uses the weights poorly, a point to improve with the graph neural
+network. The portfolio costs 78~ms per plan on average and 113~ms on PA, far below the time limit
+of 5 seconds that the backend gives to each call.
 % TODO [Gantt 11, P1, 7-23 Dec 2026 - M1 context]: results of M1 on the event logs.
 % TODO [Gantt 14, P1, 8-29 Jan 2027 - Generalization experiments]: M2 on instances larger than
 % the training ones, on the other profile, on the benchmarks (Brandimarte, JSPLIB) and with
 % calibrated profiles.
-% TODO [Gantt 29, P1, 18 Jan-3 Feb 2027 - Experimental evaluation]: response time of the AI
-% service. (The shadow mode planned in the Gantt was dropped on 25 Nov 2026.)
+% TODO [Gantt 29, P1, 18 Jan-3 Feb 2027 - Experimental evaluation]: response time of the whole
+% system (HTTP, backend, three variants and two baselines) on larger requests. (The shadow mode
+% planned in the Gantt was dropped on 25 Nov 2026.)
 
-% TODO: section Discussion (where the model works, where it does not, and why), once M2 is
-% evaluated.
+% TODO: section Discussion (where the model works, where it does not, and why), once the graph
+% neural network is evaluated.

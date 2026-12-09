@@ -9,7 +9,7 @@ follow, and how to extend the system in the most common ways. It complements the
 the repository, which keep the full list of commands.
 
 \status{The guide reflects the code on the date of this box. Where a step depends on a part that
-does not exist yet (the trained models, the frontend on the real backend),
+does not exist yet (the model M1, the graph neural network for M2),
 the guide says so and describes the intended way of extending it, so that it can be followed when
 the part is built.}
 
@@ -37,10 +37,11 @@ the part is built.}
     \texttt{code/backend/} & Spring Boot application, MySQL schema (Flyway), \texttt{compose.yaml} \\
     \texttt{code/ai/} & Three Python packages: \texttt{dispatcher} (instance schema, dispatcher
       simulator, EDD and ATC rules, feasibility checker, KPIs, generator, benchmark converters,
-      AI service), \texttt{m1} (context model) and \texttt{m2} (policy: features, CP-SAT teacher,
-      dataset); \texttt{docs/} with design decisions and experiment log \\
+      choice of the returned plan, AI service), \texttt{m1} (context model) and \texttt{m2}
+      (policy: features, CP-SAT teacher, dataset, evaluation bench, ranker, publication and
+      loading); \texttt{docs/} with design decisions and experiment log \\
     \texttt{dati/} & Data produced by the AI pipeline: generated instances, teacher solutions,
-      datasets (not versioned) \\
+      datasets, models, published models, evaluations (not versioned) \\
     \bottomrule
   \end{tabular}
   \caption{Map of the repository}
@@ -87,10 +88,22 @@ $PY -m m2.teacher ../../dati/generated --out ../../dati/teacher --time-limit 10
 $PY -m m2.dataset --instances ../../dati/generated \
     --teacher ../../dati/teacher --out ../../dati/datasets --version v1
 \end{lstlisting}
-The AI service of contract~B, needed by the planning endpoints of the backend, runs with:
+The pilot of the policy M2 is trained, evaluated and published with (the \texttt{train} extra
+installs LightGBM; on macOS it also needs \texttt{libomp}):
 \begin{lstlisting}
-.venv/bin/python -m pip install -e ".[service]"
-.venv/bin/python -m uvicorn dispatcher.service:app --port 8000
+.venv/bin/python -m pip install -e ".[train]"
+$PY -m m2.ranker sweep --out ../../dati/modelli/m2-lgbm/sweep
+$PY -m m2.evaluate --split val --policy EDD ATC \
+    --model ../../dati/modelli/m2-lgbm/sweep/lr0.05-nl31-md20 --portfolio
+$PY -m m2.ranker publish --model ../../dati/modelli/m2-lgbm/sweep/lr0.05-nl31-md20 \
+    --version 1.0.0 --eval ../../dati/valutazioni/m1_test.json
+\end{lstlisting}
+The AI service of contract~B, needed by the planning endpoints of the backend, runs with the
+published policy (without the variable it uses the rules only):
+\begin{lstlisting}
+.venv/bin/python -m pip install -e ".[service,train]"
+FLOWSYNC_POLICY_MODEL="$(cd ../../dati/modelli/pubblicati/m2-lgbm-1.0.0 && pwd)" \
+    .venv/bin/python -m uvicorn dispatcher.service:app --port 8000
 \end{lstlisting}
 The backend finds it at \texttt{AI\_BASE\_URL} (default \texttt{http://localhost:8000}); if the
 service is off, planning requests end as failed and the rest of the backend works.
@@ -117,10 +130,10 @@ step exists today, are the following.
   \item After the commit, \texttt{PlanningRunner} (\texttt{@Async}) rebuilds the problem with
         \texttt{PlanningContextFactory} in working minutes (\texttt{WorkTimeScale}) and the
         \texttt{AiClient} calls \texttt{POST /optimize} three times, one per variant (done).
-  \item The AI service validates the specification, completes it with M1, builds the plans with
-        M2 inside the dispatcher, falls back to the rules when needed, and returns the PlanResult
-        (service: done, \texttt{dispatcher.service}; until the models exist it returns the best rule
-        as a fallback).
+  \item The AI service validates the specification, completes it with M1, builds the plans of
+        the policy M2 and of the rules inside the dispatcher, and returns the cheapest as the
+        PlanResult (service and policy: done, \texttt{dispatcher.service} and
+        \texttt{dispatcher.portfolio}; M1: to do, missing durations get a default estimate).
   \item The backend calls the service twice more for the ATC and EDD baselines, computes the
         indicators (\texttt{PlanKpis}) and stores plans and assignments; an unreachable service
         ends the request as failed with an audit record (done).
@@ -203,12 +216,19 @@ and \texttt{m2} import \texttt{dispatcher}, never the other way round.
             solver)} builds a whole plan with it;
       \item \texttt{rules.py} (EDD, ATC), \texttt{checker.py} (independent feasibility check),
             \texttt{plan.py} (PlanResult and indicators), \texttt{objective.py} (weighted cost);
-      \item \texttt{service.py} (the HTTP service of contract~B).
+      \item \texttt{portfolio.py} (the cheapest plan among those of the policy, built with the
+            weights of the request and of the three variants, and those of the rules) and
+            \texttt{service.py} (the HTTP service of contract~B, which loads the policy named by
+            \texttt{FLOWSYNC\_POLICY\_MODEL} through the \texttt{loader} of its
+            \texttt{meta.json}).
     \end{itemize}
   \item \texttt{m1/}: the context model (not written yet).
   \item \texttt{m2/}: \texttt{features.py} (features of the candidates, shared by training and
-        inference), \texttt{teacher.py} (CP-SAT, offline only) and \texttt{dataset.py} (labelled
-        steps and split).
+        inference), \texttt{teacher.py} (CP-SAT, offline only), \texttt{dataset.py} (labelled
+        steps and split), \texttt{policy.py} (from a scorer, i.e.\ features to scores, to a
+        rule), \texttt{evaluate.py} (evaluation bench), \texttt{ranker.py} (LightGBM ranker:
+        training, grid, saving, publication) and \texttt{serving.py} (loading of a published
+        model for the service).
 \end{itemize}
 
 \section{Conventions}
@@ -298,8 +318,18 @@ dispatcher (legal moves), the independent checker, the CP-SAT model of the teach
 ProblemSpec built by the backend. Each needs a test with an instance where the constraint is
 binding.
 
-\paragraph{Publish a model version} (when the training exists). The pipeline will evaluate the
-new version against ATC and EDD, store its artefact and register it in the table
-\texttt{model\_version} (contract C) as a candidate; promoting it to active is a deliberate step,
-after which the AI service loads it and the page \emph{Modello AI} shows it.
+\paragraph{Publish a model version.} Evaluate the model once on the test set with
+\texttt{m2.evaluate --json}, then run \texttt{m2.ranker publish} with that file: it creates
+\texttt{dati/modelli/pubblicati/<version>/} with the model, its description (version and loading
+function), the record of contract C and the SQL statement for the table \texttt{model\_version}.
+A published version is never overwritten, and \texttt{--status ACTIVE} is refused if the model is
+worse than ATC or EDD. Run the statement on the database so that the page \emph{Modello AI} shows
+the version, and start the AI service with \texttt{FLOWSYNC\_POLICY\_MODEL} pointing to the folder.
+
+\paragraph{Add a new kind of model for M2} (for instance the graph neural network). Write a
+function that turns the state into scores of the candidates and wrap it with
+\texttt{m2.policy.rule\_from\_scorer}, or write a rule directly; add it to the bench in
+\texttt{make\_policies}; write a loading function that returns an object with \texttt{version}
+and \texttt{make\_rule()}, and write its name in the \texttt{loader} field of the description of
+the published model. The service and the portfolio need no change.
 \fussy

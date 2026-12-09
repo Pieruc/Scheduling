@@ -24,134 +24,148 @@
 \contentsline {subsection}{\numberline {2.5.1}Learned dispatching policies}{16}{subsection.2.5.1}%
 \contentsline {subsection}{\numberline {2.5.2}Imitation learning}{16}{subsection.2.5.2}%
 \contentsline {subsection}{\numberline {2.5.3}Estimation of durations and setups}{16}{subsection.2.5.3}%
-\contentsline {section}{\numberline {2.6}Language models for data entry}{16}{section.2.6}%
+\contentsline {section}{\numberline {2.6}Language models for data entry}{17}{section.2.6}%
 \contentsline {section}{\numberline {2.7}Positioning of FlowSync}{17}{section.2.7}%
-\contentsline {chapter}{\numberline {3}Project plan}{18}{chapter.3}%
-\contentsline {section}{\numberline {3.1}Work breakdown}{18}{section.3.1}%
-\contentsline {section}{\numberline {3.2}Milestones}{18}{section.3.2}%
-\contentsline {section}{\numberline {3.3}Parallel lanes and dependencies}{18}{section.3.3}%
-\contentsline {section}{\numberline {3.4}Risks}{20}{section.3.4}%
-\contentsline {section}{\numberline {3.5}Progress}{20}{section.3.5}%
-\contentsline {paragraph}{Milestones.}{20}{section*.6}%
-\contentsline {chapter}{\numberline {4}Methodologies}{22}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Development process}{22}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Requirements and modelling}{22}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Collaboration and tools}{23}{section.4.3}%
-\contentsline {section}{\numberline {4.4}AI methodology}{23}{section.4.4}%
-\contentsline {section}{\numberline {4.5}Quality assurance}{27}{section.4.5}%
-\contentsline {chapter}{\numberline {5}Requirements}{28}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Elicitation and main decisions}{28}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Actors}{29}{section.5.2}%
-\contentsline {section}{\numberline {5.3}Functional requirements}{29}{section.5.3}%
-\contentsline {section}{\numberline {5.4}Non-functional requirements}{31}{section.5.4}%
-\contentsline {chapter}{\numberline {6}Software architecture}{33}{chapter.6}%
-\contentsline {section}{\numberline {6.1}Overview}{33}{section.6.1}%
-\contentsline {section}{\numberline {6.2}Frontend}{34}{section.6.2}%
-\contentsline {section}{\numberline {6.3}Backend}{35}{section.6.3}%
-\contentsline {section}{\numberline {6.4}AI service}{36}{section.6.4}%
-\contentsline {section}{\numberline {6.5}Training pipeline and model storage}{36}{section.6.5}%
-\contentsline {section}{\numberline {6.6}Persistence}{37}{section.6.6}%
-\contentsline {section}{\numberline {6.7}Contracts between components}{37}{section.6.7}%
-\contentsline {paragraph}{Common conventions.}{37}{section*.14}%
-\contentsline {paragraph}{A -- Public API.}{37}{section*.15}%
-\contentsline {paragraph}{B, C and D -- internal contracts.}{39}{section*.16}%
-\contentsline {section}{\numberline {6.8}Deployment}{39}{section.6.8}%
-\contentsline {chapter}{\numberline {7}Functionalities and user interface}{40}{chapter.7}%
-\contentsline {section}{\numberline {7.1}Design principles}{40}{section.7.1}%
-\contentsline {section}{\numberline {7.2}Pages and roles}{41}{section.7.2}%
-\contentsline {section}{\numberline {7.3}From an order to an approved plan}{41}{section.7.3}%
-\contentsline {paragraph}{Orders and process graph.}{41}{section*.19}%
-\contentsline {paragraph}{The request.}{42}{section*.20}%
-\contentsline {paragraph}{Waiting for the plans.}{42}{section*.21}%
-\contentsline {paragraph}{Comparing the plans.}{42}{section*.22}%
-\contentsline {paragraph}{Review on the Gantt chart.}{42}{section*.23}%
-\contentsline {paragraph}{Decision.}{42}{section*.24}%
-\contentsline {section}{\numberline {7.4}When something goes wrong}{42}{section.7.4}%
-\contentsline {section}{\numberline {7.5}Operators, users and transparency}{43}{section.7.5}%
-\contentsline {paragraph}{Operator.}{43}{section*.25}%
-\contentsline {paragraph}{Users.}{43}{section*.26}%
-\contentsline {paragraph}{Transparency.}{43}{section*.27}%
-\contentsline {paragraph}{Configuration.}{43}{section*.28}%
-\contentsline {chapter}{\numberline {8}The artificial intelligence module}{44}{chapter.8}%
-\contentsline {section}{\numberline {8.1}From request to plan}{44}{section.8.1}%
-\contentsline {paragraph}{Planning request.}{44}{section*.30}%
-\contentsline {paragraph}{Problem specification.}{44}{section*.31}%
-\contentsline {paragraph}{Validation.}{44}{section*.32}%
-\contentsline {paragraph}{M1 Context.}{46}{section*.33}%
-\contentsline {paragraph}{Disjunctive graph.}{46}{section*.34}%
-\contentsline {paragraph}{M2 Policy and Dispatcher.}{46}{section*.35}%
-\contentsline {paragraph}{Fallback.}{46}{section*.36}%
-\contentsline {paragraph}{Plan result.}{46}{section*.37}%
-\contentsline {paragraph}{Three candidate plans.}{46}{section*.38}%
-\contentsline {section}{\numberline {8.2}Problem representation}{47}{section.8.2}%
-\contentsline {section}{\numberline {8.3}M1 Context: duration estimation}{47}{section.8.3}%
-\contentsline {section}{\numberline {8.4}M2 Policy and Dispatcher}{47}{section.8.4}%
-\contentsline {section}{\numberline {8.5}Training by imitation}{48}{section.8.5}%
-\contentsline {subsection}{\numberline {8.5.1}Instance generator}{48}{subsection.8.5.1}%
-\contentsline {subsection}{\numberline {8.5.2}Objective function}{49}{subsection.8.5.2}%
-\contentsline {subsection}{\numberline {8.5.3}CP-SAT teacher}{49}{subsection.8.5.3}%
-\contentsline {subsection}{\numberline {8.5.4}Dataset construction}{50}{subsection.8.5.4}%
-\contentsline {chapter}{\numberline {9}Implementation}{52}{chapter.9}%
-\contentsline {section}{\numberline {9.1}Data model and migrations}{52}{section.9.1}%
-\contentsline {paragraph}{Planning and execution.}{53}{section*.40}%
-\contentsline {section}{\numberline {9.2}Backend services}{54}{section.9.2}%
-\contentsline {paragraph}{Errors and API documentation.}{54}{section*.43}%
-\contentsline {paragraph}{Security.}{54}{section*.44}%
-\contentsline {paragraph}{Configuration.}{56}{section*.45}%
-\contentsline {paragraph}{Orders and process graph.}{56}{section*.46}%
-\contentsline {paragraph}{Working-time scale.}{56}{section*.47}%
-\contentsline {paragraph}{Planning requests.}{56}{section*.48}%
-\contentsline {paragraph}{Interpretation of a written request.}{57}{section*.49}%
-\contentsline {paragraph}{Review of a plan.}{57}{section*.50}%
-\contentsline {paragraph}{Rescheduling.}{57}{section*.51}%
-\contentsline {paragraph}{Execution and reports.}{57}{section*.52}%
-\contentsline {paragraph}{Indicators, models and audit.}{58}{section*.53}%
-\contentsline {paragraph}{Tests.}{58}{section*.54}%
-\contentsline {section}{\numberline {9.3}Frontend}{58}{section.9.3}%
-\contentsline {paragraph}{Libraries.}{59}{section*.56}%
-\contentsline {paragraph}{Structure.}{59}{section*.57}%
-\contentsline {paragraph}{Mock-first development.}{59}{section*.58}%
-\contentsline {paragraph}{Server data and errors.}{60}{section*.59}%
-\contentsline {paragraph}{Resource Gantt chart.}{60}{section*.60}%
-\contentsline {paragraph}{Rescheduling from a report.}{60}{section*.61}%
-\contentsline {paragraph}{Authentication.}{60}{section*.62}%
-\contentsline {paragraph}{Quality.}{61}{section*.63}%
-\contentsline {paragraph}{State.}{61}{section*.64}%
-\contentsline {section}{\numberline {9.4}AI module}{61}{section.9.4}%
-\contentsline {paragraph}{Instance schema and converters.}{61}{section*.65}%
-\contentsline {paragraph}{Dispatcher and rules.}{61}{section*.66}%
-\contentsline {paragraph}{Teacher and dataset.}{61}{section*.67}%
-\contentsline {paragraph}{Tests.}{61}{section*.68}%
-\contentsline {paragraph}{Inference service.}{62}{section*.69}%
-\contentsline {section}{\numberline {9.5}Integration}{62}{section.9.5}%
-\contentsline {chapter}{\numberline {10}Experimental evaluation}{63}{chapter.10}%
-\contentsline {section}{\numberline {10.1}Methodology}{63}{section.10.1}%
-\contentsline {paragraph}{Data.}{63}{section*.70}%
-\contentsline {paragraph}{Metrics.}{63}{section*.72}%
-\contentsline {section}{\numberline {10.2}Results so far}{64}{section.10.2}%
-\contentsline {subsection}{\numberline {10.2.1}Due dates of the generator}{64}{subsection.10.2.1}%
-\contentsline {subsection}{\numberline {10.2.2}Dispatching rules}{64}{subsection.10.2.2}%
-\contentsline {subsection}{\numberline {10.2.3}CP-SAT teacher}{64}{subsection.10.2.3}%
-\contentsline {subsection}{\numberline {10.2.4}Training dataset}{65}{subsection.10.2.4}%
-\contentsline {chapter}{\numberline {11}Developer guide}{66}{chapter.11}%
-\contentsline {section}{\numberline {11.1}Map of the repository}{66}{section.11.1}%
-\contentsline {section}{\numberline {11.2}Running the parts}{66}{section.11.2}%
-\contentsline {paragraph}{Frontend}{67}{section*.77}%
-\contentsline {paragraph}{Backend}{67}{section*.78}%
-\contentsline {paragraph}{AI}{67}{section*.79}%
-\contentsline {paragraph}{Frontend on the real backend.}{67}{section*.80}%
-\contentsline {section}{\numberline {11.3}How a request travels through the system}{67}{section.11.3}%
-\contentsline {section}{\numberline {11.4}Frontend internals}{68}{section.11.4}%
-\contentsline {section}{\numberline {11.5}Backend internals}{69}{section.11.5}%
-\contentsline {section}{\numberline {11.6}AI internals}{69}{section.11.6}%
-\contentsline {section}{\numberline {11.7}Conventions}{70}{section.11.7}%
-\contentsline {section}{\numberline {11.8}How to extend FlowSync}{70}{section.11.8}%
-\contentsline {paragraph}{Add a field to an existing object}{70}{section*.81}%
-\contentsline {paragraph}{Add a page with its endpoint.}{70}{section*.82}%
-\contentsline {paragraph}{Connect an area of the frontend to the real backend.}{71}{section*.83}%
-\contentsline {paragraph}{Add a role or change a permission.}{71}{section*.84}%
-\contentsline {paragraph}{Add a domain profile}{71}{section*.85}%
-\contentsline {paragraph}{Add a dispatching rule.}{71}{section*.86}%
-\contentsline {paragraph}{Add a feature for the policy M2.}{71}{section*.87}%
-\contentsline {paragraph}{Add a new kind of constraint.}{71}{section*.88}%
-\contentsline {paragraph}{Publish a model version}{71}{section*.89}%
+\contentsline {chapter}{\numberline {3}Project plan}{19}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Work breakdown}{19}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Milestones}{19}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Parallel lanes and dependencies}{19}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Risks}{21}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Progress}{21}{section.3.5}%
+\contentsline {paragraph}{Update on 7 December 2026.}{21}{section*.6}%
+\contentsline {paragraph}{Milestones.}{23}{section*.7}%
+\contentsline {chapter}{\numberline {4}Methodologies}{24}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Development process}{24}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Requirements and modelling}{24}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Collaboration and tools}{25}{section.4.3}%
+\contentsline {section}{\numberline {4.4}AI methodology}{25}{section.4.4}%
+\contentsline {section}{\numberline {4.5}Quality assurance}{29}{section.4.5}%
+\contentsline {chapter}{\numberline {5}Requirements}{30}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Elicitation and main decisions}{30}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Actors}{31}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Functional requirements}{31}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Non-functional requirements}{33}{section.5.4}%
+\contentsline {chapter}{\numberline {6}Software architecture}{35}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Overview}{35}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Frontend}{36}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Backend}{37}{section.6.3}%
+\contentsline {section}{\numberline {6.4}AI service}{38}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Training pipeline and model storage}{38}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Persistence}{39}{section.6.6}%
+\contentsline {section}{\numberline {6.7}Contracts between components}{39}{section.6.7}%
+\contentsline {paragraph}{Common conventions.}{39}{section*.15}%
+\contentsline {paragraph}{A -- Public API.}{41}{section*.16}%
+\contentsline {paragraph}{B, C and D -- internal contracts.}{41}{section*.17}%
+\contentsline {section}{\numberline {6.8}Deployment}{41}{section.6.8}%
+\contentsline {chapter}{\numberline {7}Functionalities and user interface}{42}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Design principles}{42}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Pages and roles}{43}{section.7.2}%
+\contentsline {section}{\numberline {7.3}From an order to an approved plan}{43}{section.7.3}%
+\contentsline {paragraph}{Orders and process graph.}{44}{section*.20}%
+\contentsline {paragraph}{The request.}{44}{section*.21}%
+\contentsline {paragraph}{Waiting for the plans.}{44}{section*.22}%
+\contentsline {paragraph}{Comparing the plans.}{44}{section*.23}%
+\contentsline {paragraph}{Review on the Gantt chart.}{44}{section*.24}%
+\contentsline {paragraph}{Decision.}{44}{section*.25}%
+\contentsline {section}{\numberline {7.4}When something goes wrong}{44}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Operators, users and transparency}{45}{section.7.5}%
+\contentsline {paragraph}{Operator.}{45}{section*.26}%
+\contentsline {paragraph}{Users.}{45}{section*.27}%
+\contentsline {paragraph}{Transparency.}{45}{section*.28}%
+\contentsline {paragraph}{Configuration.}{45}{section*.29}%
+\contentsline {chapter}{\numberline {8}The artificial intelligence module}{46}{chapter.8}%
+\contentsline {section}{\numberline {8.1}From request to plan}{46}{section.8.1}%
+\contentsline {paragraph}{Planning request.}{46}{section*.31}%
+\contentsline {paragraph}{Problem specification.}{46}{section*.32}%
+\contentsline {paragraph}{Validation.}{46}{section*.33}%
+\contentsline {paragraph}{M1 Context.}{48}{section*.34}%
+\contentsline {paragraph}{Disjunctive graph.}{48}{section*.35}%
+\contentsline {paragraph}{M2 Policy and Dispatcher.}{48}{section*.36}%
+\contentsline {paragraph}{Rules and fallback.}{48}{section*.37}%
+\contentsline {paragraph}{Plan result.}{48}{section*.38}%
+\contentsline {paragraph}{Three candidate plans.}{48}{section*.39}%
+\contentsline {section}{\numberline {8.2}Problem representation}{49}{section.8.2}%
+\contentsline {section}{\numberline {8.3}M1 Context: duration estimation}{49}{section.8.3}%
+\contentsline {section}{\numberline {8.4}M2 Policy and Dispatcher}{49}{section.8.4}%
+\contentsline {subsection}{\numberline {8.4.1}Pilot policy: a ranking model}{50}{subsection.8.4.1}%
+\contentsline {subsection}{\numberline {8.4.2}Choice of the returned plan}{51}{subsection.8.4.2}%
+\contentsline {subsection}{\numberline {8.4.3}Publication and loading of a model}{51}{subsection.8.4.3}%
+\contentsline {subsection}{\numberline {8.4.4}Next: graph neural network}{52}{subsection.8.4.4}%
+\contentsline {section}{\numberline {8.5}Training by imitation}{52}{section.8.5}%
+\contentsline {subsection}{\numberline {8.5.1}Instance generator}{52}{subsection.8.5.1}%
+\contentsline {subsection}{\numberline {8.5.2}Objective function}{53}{subsection.8.5.2}%
+\contentsline {subsection}{\numberline {8.5.3}CP-SAT teacher}{53}{subsection.8.5.3}%
+\contentsline {subsection}{\numberline {8.5.4}Dataset construction}{54}{subsection.8.5.4}%
+\contentsline {chapter}{\numberline {9}Implementation}{56}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Data model and migrations}{56}{section.9.1}%
+\contentsline {paragraph}{Planning and execution.}{57}{section*.41}%
+\contentsline {section}{\numberline {9.2}Backend services}{58}{section.9.2}%
+\contentsline {paragraph}{Errors and API documentation.}{58}{section*.44}%
+\contentsline {paragraph}{Security.}{58}{section*.45}%
+\contentsline {paragraph}{Configuration.}{60}{section*.46}%
+\contentsline {paragraph}{Orders and process graph.}{60}{section*.47}%
+\contentsline {paragraph}{Working-time scale.}{60}{section*.48}%
+\contentsline {paragraph}{Planning requests.}{60}{section*.49}%
+\contentsline {paragraph}{Interpretation of a written request.}{61}{section*.50}%
+\contentsline {paragraph}{Review of a plan.}{61}{section*.51}%
+\contentsline {paragraph}{Rescheduling.}{61}{section*.52}%
+\contentsline {paragraph}{Execution and reports.}{61}{section*.53}%
+\contentsline {paragraph}{Indicators, models and audit.}{62}{section*.54}%
+\contentsline {paragraph}{Tests.}{62}{section*.55}%
+\contentsline {section}{\numberline {9.3}Frontend}{62}{section.9.3}%
+\contentsline {paragraph}{Libraries.}{63}{section*.57}%
+\contentsline {paragraph}{Structure.}{63}{section*.58}%
+\contentsline {paragraph}{Mock-first development.}{63}{section*.59}%
+\contentsline {paragraph}{Server data and errors.}{64}{section*.60}%
+\contentsline {paragraph}{Resource Gantt chart.}{64}{section*.61}%
+\contentsline {paragraph}{Rescheduling from a report.}{64}{section*.62}%
+\contentsline {paragraph}{Authentication.}{64}{section*.63}%
+\contentsline {paragraph}{Quality.}{65}{section*.64}%
+\contentsline {paragraph}{State.}{65}{section*.65}%
+\contentsline {section}{\numberline {9.4}AI module}{65}{section.9.4}%
+\contentsline {paragraph}{Instance schema and converters.}{65}{section*.66}%
+\contentsline {paragraph}{Dispatcher and rules.}{65}{section*.67}%
+\contentsline {paragraph}{Teacher and dataset.}{65}{section*.68}%
+\contentsline {paragraph}{Evaluation bench.}{66}{section*.69}%
+\contentsline {paragraph}{Training of the pilot.}{66}{section*.70}%
+\contentsline {paragraph}{Tests.}{66}{section*.71}%
+\contentsline {paragraph}{Inference service.}{66}{section*.72}%
+\contentsline {section}{\numberline {9.5}Integration}{67}{section.9.5}%
+\contentsline {chapter}{\numberline {10}Experimental evaluation}{68}{chapter.10}%
+\contentsline {section}{\numberline {10.1}Methodology}{68}{section.10.1}%
+\contentsline {paragraph}{Data.}{68}{section*.73}%
+\contentsline {paragraph}{Metrics.}{68}{section*.75}%
+\contentsline {paragraph}{Protocol for the policy.}{68}{section*.76}%
+\contentsline {section}{\numberline {10.2}Results so far}{69}{section.10.2}%
+\contentsline {subsection}{\numberline {10.2.1}Due dates of the generator}{69}{subsection.10.2.1}%
+\contentsline {subsection}{\numberline {10.2.2}Dispatching rules}{69}{subsection.10.2.2}%
+\contentsline {subsection}{\numberline {10.2.3}CP-SAT teacher}{70}{subsection.10.2.3}%
+\contentsline {subsection}{\numberline {10.2.4}Training dataset}{70}{subsection.10.2.4}%
+\contentsline {subsection}{\numberline {10.2.5}Evaluation bench: the margin for the policy}{70}{subsection.10.2.5}%
+\contentsline {subsection}{\numberline {10.2.6}Pilot policy and milestone M1}{71}{subsection.10.2.6}%
+\contentsline {paragraph}{Verdict of milestone M1.}{72}{section*.82}%
+\contentsline {subsection}{\numberline {10.2.7}Three variants}{72}{subsection.10.2.7}%
+\contentsline {subsection}{\numberline {10.2.8}Plan returned by the AI service}{72}{subsection.10.2.8}%
+\contentsline {chapter}{\numberline {11}Developer guide}{74}{chapter.11}%
+\contentsline {section}{\numberline {11.1}Map of the repository}{74}{section.11.1}%
+\contentsline {section}{\numberline {11.2}Running the parts}{75}{section.11.2}%
+\contentsline {paragraph}{Frontend}{75}{section*.86}%
+\contentsline {paragraph}{Backend}{75}{section*.87}%
+\contentsline {paragraph}{AI}{75}{section*.88}%
+\contentsline {paragraph}{Frontend on the real backend.}{76}{section*.89}%
+\contentsline {section}{\numberline {11.3}How a request travels through the system}{76}{section.11.3}%
+\contentsline {section}{\numberline {11.4}Frontend internals}{76}{section.11.4}%
+\contentsline {section}{\numberline {11.5}Backend internals}{77}{section.11.5}%
+\contentsline {section}{\numberline {11.6}AI internals}{77}{section.11.6}%
+\contentsline {section}{\numberline {11.7}Conventions}{78}{section.11.7}%
+\contentsline {section}{\numberline {11.8}How to extend FlowSync}{78}{section.11.8}%
+\contentsline {paragraph}{Add a field to an existing object}{79}{section*.90}%
+\contentsline {paragraph}{Add a page with its endpoint.}{79}{section*.91}%
+\contentsline {paragraph}{Connect an area of the frontend to the real backend.}{79}{section*.92}%
+\contentsline {paragraph}{Add a role or change a permission.}{79}{section*.93}%
+\contentsline {paragraph}{Add a domain profile}{79}{section*.94}%
+\contentsline {paragraph}{Add a dispatching rule.}{80}{section*.95}%
+\contentsline {paragraph}{Add a feature for the policy M2.}{80}{section*.96}%
+\contentsline {paragraph}{Add a new kind of constraint.}{80}{section*.97}%
+\contentsline {paragraph}{Publish a model version.}{80}{section*.98}%
+\contentsline {paragraph}{Add a new kind of model for M2}{80}{section*.99}%

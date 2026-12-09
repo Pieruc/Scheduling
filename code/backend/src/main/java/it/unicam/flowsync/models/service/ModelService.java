@@ -23,8 +23,9 @@ import java.util.Map;
 @Service
 public class ModelService {
 
-    public static final double CONFIDENCE_THRESHOLD = 0.6;
     private static final int STATUS_DAYS = 30;
+    /** I solutori che il servizio AI usa in esercizio; MANUAL (modifiche del pianificatore) e CP_SAT non si contano. */
+    private static final List<Plan.Solver> COUNTED = List.of(Plan.Solver.POLICY, Plan.Solver.ATC, Plan.Solver.EDD);
 
     public record ActiveModel(String version, OffsetDateTime publishedAt, String datasetVersion, String specVersion,
                               Map<String, Object> metrics) {
@@ -37,8 +38,11 @@ public class ModelService {
                              Map<String, Object> metrics) {
     }
 
-    public record ModelsStatus(boolean aiServiceUp, boolean cpSatAvailable, double confidenceThreshold, int days,
-                               Map<String, Long> plansBySolver) {
+    /**
+     * Niente CP-SAT né soglia di confidenza (contratto v1.2): CP-SAT si usa solo offline come teacher, e il servizio
+     * non applica una soglia ma restituisce il piano più economico tra policy e regole (decisioni P5 e P6).
+     */
+    public record ModelsStatus(boolean aiServiceUp, int days, Map<String, Long> plansBySolver) {
     }
 
     private final ModelVersionRepository versions;
@@ -72,23 +76,22 @@ public class ModelService {
                 .toList();
     }
 
-    /** Servizi attivi (dal /health del servizio AI) e piani per solutore degli ultimi 30 giorni. */
+    /** Servizio AI attivo (dal suo /health) e piani della policy e delle regole degli ultimi 30 giorni. */
     @Transactional(readOnly = true)
     public ModelsStatus status() {
         Map<String, Object> health = ai.health();
         boolean up = health != null && "UP".equals(health.get("status"));
-        boolean cpSat = health != null && Boolean.TRUE.equals(health.get("cp_sat_available"));
         Map<String, Long> bySolver = new LinkedHashMap<>();
-        for (Plan.Solver s : List.of(Plan.Solver.POLICY, Plan.Solver.CP_SAT, Plan.Solver.ATC, Plan.Solver.EDD)) {
+        for (Plan.Solver s : COUNTED) {
             bySolver.put(s.name(), 0L);
         }
         for (Object[] row : plans.countBySolverSince(Instant.now().minus(Duration.ofDays(STATUS_DAYS)))) {
             Plan.Solver solver = (Plan.Solver) row[0];
-            if (solver != Plan.Solver.MANUAL) {
+            if (COUNTED.contains(solver)) {
                 bySolver.put(solver.name(), ((Number) row[1]).longValue());
             }
         }
-        return new ModelsStatus(up, cpSat, CONFIDENCE_THRESHOLD, STATUS_DAYS, bySolver);
+        return new ModelsStatus(up, STATUS_DAYS, bySolver);
     }
 
     private static String component(ModelVersion.Name name) {
