@@ -10,6 +10,9 @@ Dati prodotti e scaricati per la parte AI. Tutto il contenuto di questa cartella
 | `teacher/<PROFILO>/seed-<n>.json` | soluzioni CP-SAT delle istanze generate | `python -m m2.teacher` |
 | `datasets/<versione>/` | dataset per la policy M2 (`train.csv`, `val.csv`, `test.csv`, `manifest.json`) | `python -m m2.dataset` |
 | `converted/<dataset>/` | benchmark convertiti nello schema delle istanze | `python -m dispatcher.converters.fjsp`, `...jsp` |
+| `teacher_bench/<dataset>/` | soluzioni CP-SAT dei benchmark di validazione senza valori noti (riferimento per M2) | `python -m m2.teacher` |
+| `m1/actuals/` | osservazioni dei log di eventi per M1 (`<FAMIGLIA>.csv.gz`, `manifest.json`) | `python -m m1.logs` |
+| `m1/models/<FAMIGLIA>/<versione>/` | modelli M1 (`q10.txt`, `q50.txt`, `q90.txt`, `model.json`) | `python -m m1.train` |
 
 I dataset grezzi dei benchmark (cartella `Dataset/`) restano accanto alla repo, fuori da
 `Scheduling/`: i test che li usano li cercano lì, o nel percorso della variabile `P06_DATASET_DIR`.

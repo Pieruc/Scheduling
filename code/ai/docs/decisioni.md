@@ -65,6 +65,18 @@ introduce risorse non rinnovabili (un budget che si consuma sull'intero
 progetto), che lo schema non prevede. Le alternative di esecuzione sono già
 coperte dalle istanze FJSP. `dataset.txt` va corretto di conseguenza.
 
+**C5 – Fattahi SDST: setup solo dove servono** (9 dicembre 2026). Il file ha, per ogni
+macchina, una matrice completa di setup tra tutte le operazioni. Si scrivono solo i setup
+maggiori di zero tra due operazioni diverse che possono entrambe andare su quella macchina: le
+altre coppie non possono mai essere consecutive lì. La diagonale è ignorata. Semantica come nel
+repository TU/e: nessun setup prima della prima operazione di una macchina, che è anche quella
+del Dispatcher e del teacher.
+
+**C6 – YFJS e DAFJS: un job per componente del grafo.** Le precedenze formano alberi di
+assemblaggio, non catene. Il repository TU/e spezza i job ad ogni ramo; qui un job è una
+componente connessa del grafo (un prodotto con i suoi componenti), che è il significato di
+commessa in FlowSync. Le attività tengono il numero dell'operazione nel file (`J2-O15`).
+
 ## 3. Generatore
 
 **G1 – Riproducibile.** Un'istanza dipende solo da profilo e seed, così ogni
@@ -262,3 +274,80 @@ Verifica: il dataset v1 ricostruito col codice spostato ha gli stessi sha256 del
 I nomi dei moduli negli esperimenti fino al 23 novembre (`p06_ai.*`) sono quelli di allora:
 `p06_ai.teacher` è ora `m2.teacher`, `p06_ai.dataset` è `m2.dataset`, gli altri sono in
 `dispatcher`.
+
+## 9. Modello di contesto M1
+
+Codici X (conteXt), per non confonderli con i C dei convertitori.
+
+**X1 – Cosa stima.** M1 stima la durata di un'attività *prima* di pianificare (stadio
+`CONTEXT` del contratto B), con un intervallo: mediana (`value`) e intervallo calibrato
+(`low`, `high`), come il campo `estimate` del contratto. Le feature sono solo quelle note prima
+del piano: tipo di attività, risorsa del modo, attributi del caso (`category`, `variant`,
+`quantity`), posizione dell'attività nel caso, ripetizioni della stessa attività, giorno e ora
+di inizio del caso. Inizio e fine dell'attività non sono feature: servono solo a calcolare la
+durata e lo split. Nella ProblemSpec queste feature arrivano da `activities[].features`
+(`activity_type`, `category`, `variant`, `quantity`), dal modo, dall'ordine nel job e dal
+rilascio del job (*da collegare nel servizio, task 12–13*).
+
+**X2 – Due tipi di durata.** Dipende da cosa registra il log:
+
+| Tipo | Log | Durata |
+|---|---|---|
+| `PROCESSING` | Production Analysis (Levy) | fine − inizio del rapporto di lavoro |
+| `PROCESSING` | BPI 2017, attività `W_` | somma dei tratti attivi tra start/resume e suspend/complete; item interrotti (`ate_abort`, `withdraw`) scartati |
+| `LEAD_TIME` | BPI 2015, Road Traffic Fines | tempo dal completamento del passo precedente dello stesso caso (attesa compresa) |
+
+I log della PA hanno solo i completamenti, a granularità di giorno: il tempo di lavorazione non
+si può ricavare, quindi per la PA M1 stima il tempo di attraversamento dei passi, che è anche
+l'unità con cui si pianificano le pratiche. Nel log Levy `Report Type` (S, D, B) è tenuto come
+feature `variant` senza interpretarlo: il significato non è documentato nel file.
+
+**X3 – Tre famiglie, un modello per famiglia.** FACTORY (Levy), PA (BPI 2015, Road Traffic
+Fines), SERVICES (BPI 2017). Unità di misura e attività sono diverse, quindi un modello unico
+non avrebbe senso.
+
+**X4 – Split.** Quelli del documento "Dataset per M1 e M2", sempre per caso: Levy primo 70% dei
+casi (per inizio) in training e il resto in validazione; BPI 2015 comuni 1–4 in training e
+comune 5 in validazione; BPI 2017 casi del primo semestre 2016 in training e del secondo in
+validazione (i casi del 2017 sono scartati); Road Traffic Fines è il test finale. In più l'ultimo
+15% dei casi di training di ogni famiglia diventa `calib`, usato solo per la calibrazione.
+
+**X5 – Modello.** Tre regressori quantile LightGBM (10°, 50°, 90°) su `log(1 + minuti)`, con le
+categorie native di LightGBM; i quantili vengono riordinati perché non si incrocino. Poi
+calibrazione conformale (CQR, Romano et al. 2019) su `calib` per una copertura dell'80%. Un
+valore mai visto (risorsa nuova, attività nuova) diventa mancante: la stima resta possibile.
+Iperparametri fissi in `m1/train.py` (`PARAMS`), senza ricerca: è la prima versione.
+
+**X6 – Baseline.** M1 si confronta con quello che userebbe un pianificatore senza modello: i
+quantili storici globali, per attività e per attività e risorsa (con ripiego se un gruppo ha meno
+di 5 osservazioni), calibrati allo stesso modo.
+
+**X7 – PA senza la risorsa.** Gli identificativi dei dipendenti cambiano da un comune all'altro
+(78% delle osservazioni del comune 5 ha una risorsa mai vista): con la risorsa il modello impara
+abitudini dei singoli comuni e sul comune nuovo l'intervallo copre solo il 67%. Il modello PA v1
+è addestrato con `--drop resource` (vedi E8).
+
+**X8 – Ricalibrazione periodica** (*da fare nel servizio*). In BPI 2017 le durate del secondo
+semestre sono più brevi (mediana da 12,9 a 8,2 minuti) e un quarto delle osservazioni ha
+operatori nuovi: con il margine calcolato sul primo semestre la copertura scende al 65%.
+Ricalcolando il margine sull'ultimo mese disponibile torna al 77%. In produzione il margine va
+ricalcolato periodicamente sulle durate reali più recenti (vista `v_activity_actuals`).
+
+**X9 – Storia recente e carico** (8 dicembre 2026, `m1/history.py`). Per ogni osservazione,
+all'inizio del suo caso e solo con le osservazioni dello stesso log già finite: mediana del
+log della durata delle ultime 50 della stessa attività (con il loro numero), delle ultime 20 della
+coppia attività e risorsa, delle ultime 200 del log; casi aperti e attività in corso sulla stessa
+risorsa. "Stesso log" vuol dire stessa organizzazione: il comune 5 costruisce la sua storia dai
+propri dati. Così il modello segue i cambiamenti del processo e, per un operatore o un ente
+nuovo, ripiega sull'attività invece di sbagliare. In produzione si calcolano da
+`v_activity_actuals` e dai lavori aperti. Nella PA la risorsa resta fuori come categoria (X7) ma
+entra nella storia della coppia attività e risorsa, che è calcolata dentro il comune.
+
+**X10 – Ricalibrazione mobile** (`ContextModel.recalibrate`, `m1.train.rolling_margins`). Il
+margine conformale si ricalcola sulle durate finite negli ultimi 30 giorni (almeno 50, altrimenti
+resta quello di calibrazione). Nella valutazione è la metrica `M1_rolling`: il margine di ogni
+giorno usa solo osservazioni finite prima dell'inizio del caso.
+
+**X11 – Feature per famiglia nella v2.** FACTORY usa le feature della v1 (`--features base`):
+con 225 casi la storia non aiuta (MAE 95,6 contro 93,4). SERVICES e PA usano anche storia e
+carico (`--features full`, default). Vedi E9.

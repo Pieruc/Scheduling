@@ -264,3 +264,100 @@ del teacher (soluzioni non ottime che il Dispatcher compatta).
   il tetto per la policy M2 con questo Dispatcher.
 - Il dataset è pronto per il task "Policy training": ranker con un gruppo per
   passo, etichetta 1 sul candidato del teacher.
+
+## E8 – Prima versione di M1 (8 dicembre 2026)
+
+**Cosa:** `m1.logs` sugli 8 log di 4TU, poi `m1.train` per famiglia (versione v1, copertura
+voluta 80%, iperparametri di default). Il test (Road Traffic Fines) non è stato toccato.
+
+| Famiglia | Osservazioni train / calib / val | Durata mediana | Tipo |
+|---|---|---|---|
+| FACTORY | 3.210 / 517 / 816 | 101 min | lavorazione |
+| SERVICES | 17.633 / 3.146 / 20.903 | 10 min | lavorazione |
+| PA | 172.620 / 26.432 / 57.927 | 0 (52% nello stesso giorno), 90° percentile 1 giorno | attraversamento |
+
+**Risultati sulla validazione** (MAE della mediana e ampiezza mediana dell'intervallo in minuti;
+copertura dell'intervallo calibrato):
+
+| Famiglia | Modello | MAE | Pinball | Copertura | Ampiezza |
+|---|---|---|---|---|---|
+| FACTORY | M1 | **93,4** | **29,7** | 0,86 | **315** |
+| FACTORY | storico per attività | 99,9 | 31,6 | 0,84 | 394 |
+| FACTORY | storico globale | 122,1 | 39,5 | 0,85 | 497 |
+| SERVICES | M1 | 10,6 | 3,73 | 0,65 | 22 |
+| SERVICES | storico per attività | 10,4 | 3,55 | 0,69 | 19 |
+| PA (senza risorsa) | M1 | 2.658 | 1.111 | 0,84 | 7 |
+| PA | storico per attività | 2.667 | 1.144 | 0,90 | 2 |
+
+Con la risorsa, M1 sulla PA ha MAE 2.569 ma copertura 0,67 sul comune nuovo (X7).
+
+**Conclusioni:**
+
+- FACTORY: M1 è meglio dello storico per attività (MAE −6,5%, intervallo più stretto del 20%
+  con copertura simile) e molto meglio di quello globale (MAE −24%). Dopo il tipo di attività,
+  le feature più usate sono risorsa, posizione nel caso e ripetizioni. Pochi dati (225 casi): il
+  guadagno va confermato.
+- SERVICES: nessun guadagno sullo storico, e la copertura scende per un cambiamento del processo
+  nel secondo semestre (X8). Ricalibrando sull'ultimo mese la copertura torna al 77%.
+- PA: i tempi di attraversamento a granularità di giorno sono dominati dall'attesa; lo storico
+  per attività fa quasi quanto M1. Utile soprattutto la stima dell'intervallo.
+- Il passo successivo che conta di più non è il modello ma il collegamento al servizio e la
+  ricalibrazione con i dati reali; poi feature di carico (attività aperte sulla risorsa) quando
+  arriveranno dal backend.
+
+## E9 – M1 v2: storia, carico e ricalibrazione mobile (8 dicembre 2026)
+
+**Cosa:** stesse osservazioni di E8 con le feature di storia e carico (X9), stessi iperparametri.
+Per ogni famiglia due modelli: `base` (feature della v1) e `full` (anche storia e carico). Per
+tutti, oltre al margine calcolato su `calib`, la ricalibrazione mobile su 30 giorni (X10).
+
+**Risultati sulla validazione** (minuti; copertura voluta 80%):
+
+| Famiglia | Modello | MAE | Pinball | Copertura (calib) | Copertura (mobile) | Ampiezza (mobile) |
+|---|---|---|---|---|---|---|
+| FACTORY | storico per attività | 99,9 | 31,6 | 0,84 | – | – |
+| FACTORY | M1 base (= v1) | **93,4** | **29,7** | 0,86 | **0,85** | 302 |
+| FACTORY | M1 full | 95,6 | 30,1 | 0,85 | 0,84 | 302 |
+| SERVICES | storico per attività | 10,36 | 3,55 | 0,69 | – | – |
+| SERVICES | M1 base (= v1) | 10,61 | 3,73 | 0,65 | 0,78 | 37 |
+| SERVICES | M1 full | **9,60** | **3,40** | 0,68 | **0,78** | 28 |
+| PA | storico per attività | 2.667 | 1.144 | 0,90 | – | – |
+| PA | M1 base (= v1) | 2.658 | 1.111 | 0,84 | 0,84 | 7 |
+| PA | M1 full | **2.527** | **1.067** | 0,86 | **0,86** | 2 |
+
+**Conclusioni:**
+
+- SERVICES: con storia e carico M1 batte lo storico per attività (MAE −7,3%, pinball −4,2%),
+  mentre la v1 no. La ricalibrazione mobile porta la copertura da 0,68 a 0,78, con un intervallo
+  più stretto di quello della v1 ricalibrata (28 contro 37 minuti). Le feature più usate dopo la
+  risorsa sono le due mediane storiche.
+- PA: MAE −5,3% e pinball −6,7% rispetto allo storico, copertura 0,86. Le mediane storiche
+  (attività e risorsa nel comune, attività) diventano le feature più usate.
+- FACTORY: la storia non aiuta con 225 casi; resta il modello della v1. La ricalibrazione mobile
+  mantiene la copertura (0,85) con un intervallo un po' più stretto.
+- Modelli v2 scelti (`dati/m1/models/<FAMIGLIA>/v2`): FACTORY base, SERVICES full, PA full senza
+  risorsa. I modelli di confronto sono in `dati/m1/models_base/`.
+
+## E10 – Benchmark di validazione con setup e assemblaggio (9 dicembre 2026)
+
+**Cosa:** conversione di Fattahi SDST (`fjsp_sdst`), YFJS e DAFJS (`fajsp`) dal repository
+TU/e (decisioni C5, C6), poi EDD e ATC (`dispatcher.baselines`) e il teacher CP-SAT con 10 s
+per istanza (`m2.teacher`, output in `dati/teacher_bench/`) come riferimento: questi benchmark
+non hanno valori noti nella repo. Obiettivo implicito: makespan.
+
+| Dataset | Istanze | Attività | Macchine | Particolarità | CP-SAT ottimi | Gap mediano | Migliore regola vs CP-SAT (mediana) |
+|---|---|---|---|---|---|---|---|
+| Fattahi SDST | 20 | 4–48 | 2–8 | setup dipendenti dalla sequenza (12–1.646 coppie) | 17 / 20 | 0% | +29,6% |
+| YFJS | 20 | 24–289 | 7–26 | 2–14 assemblaggi per istanza | 16 / 20 | 0% | +27,2% |
+| DAFJS | 30 | 25–127 | 5–10 | 2–10 assemblaggi per istanza | 9 / 30 | 2,1% | +35,6% |
+
+Tutti i 70 piani di CP-SAT passano la verifica di ammissibilità indipendente; EDD e ATC
+producono un piano ammissibile su tutte le istanze.
+
+**Conclusioni:**
+
+- I nove benchmark di validazione del documento "Dataset per M1 e M2" sono ora tutti convertiti.
+- Sui tre nuovi le regole stanno circa il 27–36% sopra CP-SAT: c'è margine per la policy M2, e
+  sono i casi più vicini a FlowSync (setup, prodotti assemblati da più componenti).
+- Per il pilota: confrontare M2 con EDD, ATC e con queste soluzioni di CP-SAT (gap della policy
+  dal riferimento), usando le stesse istanze di `dati/converted/`.

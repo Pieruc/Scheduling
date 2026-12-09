@@ -19,6 +19,7 @@ Altri documenti:
 | Schema istanze e validatore | 3 – ProblemSpec v1 | fatto (con differenze dal contratto, vedi decisioni) |
 | Convertitore FJSP (`.fjs`) | 7 – Generatore e convertitori | fatto, 337 istanze |
 | Convertitore JSP (JSPLIB, Demirkol) | 7 | fatto, 242 istanze |
+| Convertitori Fattahi SDST, YFJS, DAFJS (validazione di M2) | 7 / 10 – Pilot | fatti (9/12), 70 istanze, vedi E10 |
 | Convertitori PSPLIB, MSLIB | 7 | da fare: serve un'estensione dello schema |
 | Generatore FACTORY e PA | 7 | fatto |
 | Taratura del generatore | 7 | fatto per FACTORY; PA non tarato |
@@ -30,6 +31,8 @@ Altri documenti:
 | Costruzione del dataset (stati, candidati, etichette, split) | Dataset construction | fatta, versione v1 |
 | Feature della policy M2 | Dataset construction | fatte, 23 feature |
 | Servizio HTTP del contratto B (`/optimize`, `/validate`, `/health`) | 12 – FastAPI AI service | primo passo (25/11): fallback EDD/ATC finché M2 non c'è |
+| Convertitore dei log di eventi (M1) | 11 – M1 context | fatto (8/12): 8 log, tre famiglie FACTORY, PA, SERVICES |
+| Training e valutazione di M1 (quantili LightGBM + calibrazione conformale) | 11 | versione v2 (8/12) con storia, carico e ricalibrazione mobile, vedi E8 ed E9; non ancora usato dal servizio |
 
 ## Installazione
 
@@ -80,11 +83,16 @@ code/ai/
 │   ├── baselines.py        valutazione di EDD e ATC su una cartella di istanze
 │   ├── generator.py        generatore di istanze, profili FACTORY e PA
 │   ├── calibration.py      taratura di un profilo su istanze convertite
-│   ├── converters/         benchmark FJSP (.fjs) e JSP (JSPLIB, Demirkol)
+│   ├── converters/         benchmark FJSP (.fjs), FJSP con setup, FJSP con assemblaggio, JSP
 │   ├── service.py          servizio HTTP del contratto B (FastAPI)
 │   ├── testing.py          funzioni per costruire piccole istanze nei test
 │   └── tests/
-├── m1/                     modello di contesto (durate e setup stimati): da fare
+├── m1/                     modello di contesto (durate stimate con intervallo)
+│   ├── logs.py             convertitore dei log di eventi in osservazioni, con gli split
+│   ├── history.py          feature di storia recente e di carico, solo dal passato
+│   ├── model.py            feature, codifica, ContextModel (stima, salvataggio, caricamento)
+│   ├── train.py            training, calibrazione conformale, valutazione con baseline
+│   └── tests/
 └── m2/                     policy del Dispatcher
     ├── features.py         feature dei candidati, uguali in training e inferenza
     ├── teacher.py          teacher CP-SAT (OR-Tools), solo offline
@@ -103,7 +111,7 @@ I dataset grezzi stanno fuori dalla repo, nella cartella `Dataset` accanto a
 
 | Dataset | Cartella | Istanze | Licenza | Stato |
 |---|---|---|---|---|
-| TU/e Job Shop Benchmark (FJSP, JSP, ...) | `Dataset/Job_Shop_Scheduling_Benchmark_Environments_and_Instances` | 337 FJSP + 165 JSP usati | MIT | convertito |
+| TU/e Job Shop Benchmark (FJSP, JSP, ...) | `Dataset/Job_Shop_Scheduling_Benchmark_Environments_and_Instances` | 337 FJSP + 20 FJSP con setup + 50 FJSP con assemblaggio + 165 JSP usati | MIT | convertito |
 | JSPLIB | `Dataset/JSPLIB` | 162 | non trovata | convertito |
 | PSPLIB j30, j60, j90, j120 (modo singolo) | `Dataset/PSPLIB` | 480 + 480 + 480 + 600 | non verificata | scaricato, non convertito |
 | MSLIB v2.2, set 1–5 | `Dataset/MSLIB/MSLIB_v2_2` | 13.200 + 18.002 + 23.760 + 10.000 + 78 | uso per ricerca, citare Snauwaert & Vanhoucke (EJOR 2023); nessun testo di licenza trovato | scaricato, non convertito |
@@ -140,6 +148,12 @@ JSPLIB: per la valutazione bastano JSPLIB e Demirkol.
 
 # Demirkol
 .\.venv\Scripts\python.exe -m dispatcher.converters.jsp "..\..\..\Dataset\Job_Shop_Scheduling_Benchmark_Environments_and_Instances\data\jsp\demirkol" ..\..\dati\converted --license MIT
+
+# Fattahi con setup dipendenti dalla sequenza
+.\.venv\Scripts\python.exe -m dispatcher.converters.fjsp_sdst "..\..\..\Dataset\Job_Shop_Scheduling_Benchmark_Environments_and_Instances\data\fjsp_sdst\fattahi" ..\..\dati\converted --dataset fattahi_sdst --license MIT
+
+# YFJS e DAFJS (assemblaggio, precedenze a grafo)
+.\.venv\Scripts\python.exe -m dispatcher.converters.fajsp "..\..\..\Dataset\Job_Shop_Scheduling_Benchmark_Environments_and_Instances\data\fajsp" ..\..\dati\converted --license MIT
 ```
 
 Output: `../../dati/converted/<dataset>/<istanza>.json`. Il comando stampa quante
@@ -202,6 +216,49 @@ del piano rigiocato per ogni istanza). Opzioni: `--max-gap 0.2` scarta le
 soluzioni del teacher con gap più alto, `--split 0.7 0.15 0.15`,
 `--split-seed`. Per leggere un file un passo alla volta:
 `m2.dataset.iter_groups(path)`.
+
+### Convertire i log di eventi per M1
+
+```bash
+.\.venv\Scripts\python.exe -m m1.logs --logs ..\..\..\Dataset\EventLogs --out ..\..\dati\m1\actuals
+```
+
+Output in `../../dati/m1/actuals/`: un `<FAMIGLIA>.csv.gz` per famiglia (FACTORY,
+PA, SERVICES), una riga per osservazione con durata, feature e split
+(`train`, `calib`, `val`, `test`), e `manifest.json` con hash e conteggi.
+Circa un minuto e mezzo. Per i dettagli sulle durate (lavorazione o tempo di
+attraversamento) e sugli split vedi `docs/decisioni.md` §9.
+
+### Addestrare M1
+
+Modelli v2 (scelte in `docs/decisioni.md` X7 e X11):
+
+```bash
+.\.venv\Scripts\python.exe -m m1.train --data ..\..\dati\m1\actuals --family FACTORY --out ..\..\dati\m1\models --version v2 --features base
+.\.venv\Scripts\python.exe -m m1.train --data ..\..\dati\m1\actuals --family SERVICES --out ..\..\dati\m1\models --version v2
+.\.venv\Scripts\python.exe -m m1.train --data ..\..\dati\m1\actuals --family PA --out ..\..\dati\m1\models --version v2 --drop resource
+```
+
+Stampa le metriche su `calib` e `val` di M1 (anche con la ricalibrazione mobile
+su 30 giorni, `M1_rolling`) e delle baseline (quantili storici globali, per
+attività, per attività e risorsa) e salva in
+`../../dati/m1/models/<FAMIGLIA>/<versione>/` i tre modelli LightGBM
+(`q10.txt`, `q50.txt`, `q90.txt`) e `model.json`. Lo split `test` (Road
+Traffic Fines) entra solo con `--final-test`, da usare una volta a fine
+progetto. Per stimare da Python:
+
+```python
+from pathlib import Path
+from m1.model import ContextModel
+m = ContextModel.load(Path("../../dati/m1/models/FACTORY/v2"))
+m.estimate([{"activity": "Packing", "resource": "Packing", "quantity": 20,
+             "position": 5, "case_start": "2012-03-01T08:00:00"}])
+# [Estimate(value=..., low=..., high=...)] in minuti
+m.recalibrate(durate_recenti)  # righe con le stesse feature e duration_min
+```
+
+Le feature di storia e carico (`hist_*`, `open_cases`, `res_open`) vanno passate
+nelle righe; se mancano la stima resta possibile ma meno precisa.
 
 ### Usare i moduli da Python
 
