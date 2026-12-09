@@ -13,6 +13,9 @@ Dati prodotti e scaricati per la parte AI. Tutto il contenuto di questa cartella
 | `modelli/pubblicati/m2-lgbm-<versione>/` | policy pubblicate per il servizio (`FLOWSYNC_POLICY_MODEL`): modello, `meta.json` con il caricatore, record e INSERT del contratto C | `python -m m2.ranker publish` |
 | `valutazioni/` | risultati del banco di valutazione (CSV per istanza, JSON con le metriche) | `python -m m2.evaluate` |
 | `converted/<dataset>/` | benchmark convertiti nello schema delle istanze | `python -m dispatcher.converters.fjsp`, `...jsp` |
+| `teacher_bench/<dataset>/` | soluzioni CP-SAT dei benchmark di validazione senza valori noti (riferimento per M2) | `python -m m2.teacher` |
+| `m1/actuals/` | osservazioni dei log di eventi per M1 (`<FAMIGLIA>.csv.gz`, `manifest.json`) | `python -m m1.logs` |
+| `m1/models/<FAMIGLIA>/<versione>/` | modelli M1 (`q10.txt`, `q50.txt`, `q90.txt`, `model.json`) | `python -m m1.train` |
 
 I dataset grezzi dei benchmark (cartella `Dataset/`) restano accanto alla repo, fuori da
 `Scheduling/`: i test che li usano li cercano lì, o nel percorso della variabile `P06_DATASET_DIR`.

@@ -25,6 +25,6 @@ include = ["dispatcher*", "m1*", "m2*"]
 exclude = ["*.tests", "*.tests.*"]
 
 [tool.pytest.ini_options]
-testpaths = ["dispatcher/tests", "m2/tests"]
+testpaths = ["dispatcher/tests", "m1/tests", "m2/tests"]
 # i test di cartelle diverse possono avere lo stesso nome di file
 addopts = "--import-mode=importlib"
