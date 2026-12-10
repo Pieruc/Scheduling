@@ -1,7 +1,8 @@
 # Dati
 
 Dati prodotti e scaricati per la parte AI. Tutto il contenuto di questa cartella è escluso da git
-(dimensioni e licenze), tranne questo file. I comandi che li producono sono in
+(dimensioni e licenze), tranne questo file e il modello M1 pubblicato in `modelli/m1-context/`
+(decisione X13: serve al servizio per la demo). I comandi che li producono sono in
 [`code/ai/README.md`](../code/ai/README.md) e si lanciano da `code/ai`.
 
 | Cartella | Contenuto | Prodotta da |
@@ -16,6 +17,7 @@ Dati prodotti e scaricati per la parte AI. Tutto il contenuto di questa cartella
 | `teacher_bench/<dataset>/` | soluzioni CP-SAT dei benchmark di validazione senza valori noti (riferimento per M2) | `python -m m2.teacher` |
 | `m1/actuals/` | osservazioni dei log di eventi per M1 (`<FAMIGLIA>.csv.gz`, `manifest.json`) | `python -m m1.logs` |
 | `m1/models/<FAMIGLIA>/<versione>/` | modelli M1 (`q10.txt`, `q50.txt`, `q90.txt`, `model.json`) | `python -m m1.train` |
+| `modelli/m1-context/` | M1 pubblicato per il servizio (`meta.json` e una cartella per famiglia), **in git** | `python -m m1.serving publish` |
 
 I dataset grezzi dei benchmark (cartella `Dataset/`) restano accanto alla repo, fuori da
 `Scheduling/`: i test che li usano li cercano lì, o nel percorso della variabile `P06_DATASET_DIR`.

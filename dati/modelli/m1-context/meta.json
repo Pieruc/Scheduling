@@ -1,0 +1,77 @@
+{
+  "loader": "m1.serving:load_context",
+  "version": "m1-context-2.0.0",
+  "component": "CONTEXT",
+  "kind": "lgbm-quantile",
+  "families": [
+    "FACTORY",
+    "PA",
+    "SERVICES"
+  ],
+  "source": {
+    "models": "..\\..\\dati\\m1\\models",
+    "model_version": "v2"
+  },
+  "metrics_val": {
+    "FACTORY": {
+      "M1": {
+        "n": 816,
+        "mae": 93.36,
+        "mdae": 54.96,
+        "mdape": 0.4416,
+        "pinball": 29.7,
+        "coverage": 0.8578,
+        "width": 315.02
+      },
+      "M1_rolling": {
+        "n": 816,
+        "mae": 93.36,
+        "mdae": 54.96,
+        "mdape": 0.4416,
+        "pinball": 29.7,
+        "coverage": 0.8468,
+        "width": 302.36
+      }
+    },
+    "PA": {
+      "M1": {
+        "n": 57927,
+        "mae": 2526.62,
+        "mdae": 0.01,
+        "mdape": 0.9046,
+        "pinball": 1067.0,
+        "coverage": 0.862,
+        "width": 1.94
+      },
+      "M1_rolling": {
+        "n": 57927,
+        "mae": 2526.62,
+        "mdae": 0.01,
+        "mdape": 0.9046,
+        "pinball": 1067.0,
+        "coverage": 0.856,
+        "width": 1.94
+      }
+    },
+    "SERVICES": {
+      "M1": {
+        "n": 20903,
+        "mae": 9.6,
+        "mdae": 5.09,
+        "mdape": 0.5555,
+        "pinball": 3.4,
+        "coverage": 0.677,
+        "width": 19.13
+      },
+      "M1_rolling": {
+        "n": 20903,
+        "mae": 9.6,
+        "mdae": 5.09,
+        "mdape": 0.5555,
+        "pinball": 3.4,
+        "coverage": 0.7819,
+        "width": 27.98
+      }
+    }
+  }
+}

@@ -372,6 +372,13 @@ pubblicati sono addestrati sui log pubblici: con i nomi di attività e risorse d
 le categorie sono sconosciute e la stima si appoggia a quantità, posizione e storia. In esercizio
 M1 va riaddestrato sulle durate reali dell'azienda (`v_activity_actuals`).
 
+**X13 – Il modello M1 pubblicato è in git, per la demo** (10 dicembre 2026). Eccezione a P3:
+`dati/modelli/m1-context/` (`m1-context-2.0.0`, 14 MB di testo: tre modelli LightGBM e un
+`model.json` per famiglia, più `meta.json`) è versionata, così chi clona la repo avvia il servizio
+con M1 senza rigenerare i dati. Il resto di `dati/` resta fuori. Ogni versione in più pesa sulla
+storia della repo per sempre: le versioni successive vanno nello storage dei modelli previsto
+dall'architettura (o in una release di GitHub), e questa eccezione va rivista dopo la demo.
+
 ## 10. Valutazione della policy M2
 
 **V1 – Si misura il piano, non la mossa** (7 dicembre 2026). Una policy si valuta facendola giocare
