@@ -13,6 +13,9 @@ __pycache__/
 #dati prodotti e scaricati: fuori da git, tranne il LEGGIMI
 dati/*
 !dati/README.md
+#regole sugli a capo dei modelli (vedi il file)
+!.gitattributes
+
 #eccezione (decisione X13): il modello M1 pubblicato per il servizio, per la demo del 18/12
 !dati/modelli/
 dati/modelli/*

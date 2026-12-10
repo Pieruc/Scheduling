@@ -1,0 +1,3 @@
+# Modelli pubblicati (LightGBM): byte per byte, senza conversione degli a capo.
+# LightGBM rifiuta un model.txt con CRLF (gli offset degli alberi non tornano più).
+dati/modelli/** -text
