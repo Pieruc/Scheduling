@@ -19,7 +19,7 @@ Altri documenti:
 | Schema istanze e validatore | 3 – ProblemSpec v1 | fatto (con differenze dal contratto, vedi decisioni) |
 | Convertitore FJSP (`.fjs`) | 7 – Generatore e convertitori | fatto, 337 istanze |
 | Convertitore JSP (JSPLIB, Demirkol) | 7 | fatto, 242 istanze |
-| Convertitori Fattahi SDST, YFJS, DAFJS (validazione di M2) | 7 / 10 – Pilot | fatti (9/12), 70 istanze, vedi E10 |
+| Convertitori Fattahi SDST, YFJS, DAFJS (validazione di M2) | 7 / 10 – Pilot | fatti (9/12), 70 istanze, vedi E13 |
 | Convertitori PSPLIB, MSLIB | 7 | da fare: serve un'estensione dello schema |
 | Generatore FACTORY e PA | 7 | fatto |
 | Taratura del generatore | 7 | fatto per FACTORY; PA non tarato |
@@ -32,7 +32,8 @@ Altri documenti:
 | Feature della policy M2 | Dataset construction | fatte, 23 feature |
 | Servizio HTTP del contratto B (`/optimize`, `/validate`, `/health`) | 12 – FastAPI AI service | fatto (7/12): policy M2 pubblicata più portafoglio con EDD/ATC; senza policy, fallback alle regole |
 | Convertitore dei log di eventi (M1) | 11 – M1 context | fatto (8/12): 8 log, tre famiglie FACTORY, PA, SERVICES |
-| Training e valutazione di M1 (quantili LightGBM + calibrazione conformale) | 11 | versione v2 (8/12) con storia, carico e ricalibrazione mobile, vedi E11 ed E12; non ancora usato dal servizio |
+| Training e valutazione di M1 (quantili LightGBM + calibrazione conformale) | 11 | versione v2 (8/12) con storia, carico e ricalibrazione mobile, vedi E11 ed E12 |
+| M1 nel servizio (`m1/serving.py`, `FLOWSYNC_CONTEXT_MODEL`) | 12 – FastAPI AI service | fatto (10/12): stima le durate nulle, `m1-context-2.0.0` (X12) |
 | Banco di valutazione della policy (`m2/evaluate.py`) | Policy training | fatto (7/12) |
 | Pilota M2 LightGBM (`m2/ranker.py`) | Policy training | fatto (7/12): −11% rispetto alla migliore regola su test, M1 superata (E9) |
 | Pubblicazione della policy (`m2.ranker publish`, contratto C) | Policy training | fatto (7/12): `m2-lgbm-1.0.0` |
@@ -97,6 +98,7 @@ code/ai/
 │   ├── history.py          feature di storia recente e di carico, solo dal passato
 │   ├── model.py            feature, codifica, ContextModel (stima, salvataggio, caricamento)
 │   ├── train.py            training, calibrazione conformale, valutazione con baseline
+│   ├── serving.py          pubblicazione e caricamento di M1 per il servizio
 │   └── tests/
 └── m2/                     policy del Dispatcher
     ├── features.py         feature dei candidati, uguali in training e inferenza
@@ -381,8 +383,16 @@ quelli di EDD e ATC con k = 0,5 / 1 / 2 / 4 (decisioni P5–P8):
 
 `confidence` resta nullo e `min_confidence` non si applica (P6). Senza policy `/optimize` risponde
 `status = FALLBACK` col piano della regola migliore; `/health` mostra in `models_loaded` la
-versione caricata. Le durate nulle sono stimate con la media degli altri modi
-dell'attività (o 60 minuti) e compaiono in `context_adjustments` con `source = DEFAULT_ESTIMATE`.
+versione caricata. Con la variabile `FLOWSYNC_CONTEXT_MODEL` che indica un M1 pubblicato, le
+durate nulle sono stimate da M1 col modello del `domain_profile` e compaiono in
+`context_adjustments` con `source = M1_ESTIMATE`, `value`, `low`, `high` e `uncertainty`
+(decisione X12); senza M1, o per un profilo senza modello, con la media degli altri modi
+dell'attività (o 60 minuti) e `source = DEFAULT_ESTIMATE`. Pubblicare M1:
+
+```bash
+.\.venv\Scripts\python.exe -m m1.serving publish --models ..\..\dati\m1\models --model-version v2 --out ..\..\dati\modelli\m1-context --version m1-context-2.0.0
+```
+
 `options.solver` (`ATC` | `EDD`) è un'estensione del contratto per chiedere una regola precisa:
 il backend la usa per le baseline mostrate accanto ai tre piani.
 
@@ -391,8 +401,11 @@ pip install -e ".[dev,service]"
 uvicorn dispatcher.service:app --port 8000           # documentazione su http://localhost:8000/docs
 FLOWSYNC_POLICY_MODEL="$(cd ../../dati/modelli/pubblicati/m2-lgbm-1.0.0 && pwd)" \
     uvicorn dispatcher.service:app --port 8000       # con la policy M2 (servono anche ".[train]")
+FLOWSYNC_CONTEXT_MODEL="$(cd ../../dati/modelli/m1-context && pwd)" \
+FLOWSYNC_POLICY_MODEL="$(cd ../../dati/modelli/pubblicati/m2-lgbm-1.0.0 && pwd)" \
+    uvicorn dispatcher.service:app --port 8000       # con M1 e M2
 ```
 
 Con la variabile `FLOWSYNC_AI_SERVICE_KEY` impostata, ogni chiamata deve avere l'header
 `X-Service-Key` uguale (`/health` resta libero). Test: `dispatcher/tests/test_service.py`,
-`dispatcher/tests/test_portfolio.py` e, con un modello vero, `m2/tests/test_ranker.py`.
+`dispatcher/tests/test_portfolio.py`, `m1/tests/test_serving.py` e, con un modello vero, `m2/tests/test_ranker.py`.

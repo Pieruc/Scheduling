@@ -352,6 +352,26 @@ giorno usa solo osservazioni finite prima dell'inizio del caso.
 con 225 casi la storia non aiuta (MAE 95,6 contro 93,4). SERVICES e PA usano anche storia e
 carico (`--features full`, default). Vedi E12.
 
+**X12 – M1 nel servizio** (10 dicembre 2026, `m1/serving.py`). Come la policy (P7): `python -m
+m1.serving publish` copia i modelli di una versione di training, uno per famiglia, in una cartella
+con `meta.json` (`loader = "m1.serving:load_context"`); il servizio la carica all'avvio se
+`FLOWSYNC_CONTEXT_MODEL` la indica, senza importare `m1` (K1). M1 stima solo i modi con
+`duration_min` nullo, col modello del `domain_profile`; le feature vengono da
+`activities[].features` (`activity_type`, `category` o `material`, `variant`, `quantity` o
+`batch_size`, e se presenti `hist_*`, `open_cases`, `res_open`), dalla risorsa del modo,
+dall'ordine dell'attività nel job e da orizzonte più rilascio. In `context_adjustments`:
+`source = M1_ESTIMATE`, `value` (mediana, almeno 1 minuto), `low` e `high` (intervallo calibrato,
+*estensione del contratto*) e `uncertainty` = metà dell'ampiezza; `model_versions.context` e
+`timing_ms.context` riportano versione e tempo. M1 non ferma mai la pianificazione: senza modello
+per il profilo o in caso di errore resta la stima di default (`DEFAULT_ESTIMATE`) con un warning.
+
+*Da concordare col backend:* oggi la ProblemSpec del backend non ha `features` e ha sempre le
+durate dichiarate, quindi M1 non interviene. Servono (a) durata nulla quando il pianificatore non
+la conosce, (b) almeno `activity_type` (nome dell'attività) e `quantity` tra le feature. I modelli
+pubblicati sono addestrati sui log pubblici: con i nomi di attività e risorse di un'azienda nuova
+le categorie sono sconosciute e la stima si appoggia a quantità, posizione e storia. In esercizio
+M1 va riaddestrato sulle durate reali dell'azienda (`v_activity_actuals`).
+
 ## 10. Valutazione della policy M2
 
 **V1 – Si misura il piano, non la mossa** (7 dicembre 2026). Una policy si valuta facendola giocare

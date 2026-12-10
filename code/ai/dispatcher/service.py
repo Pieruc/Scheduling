@@ -18,9 +18,14 @@ richiesta, tra quelli della policy e quelli di EDD e ATC (decisione P5):
 non predice la qualità del piano (decisione P6). Senza policy caricata ``/optimize`` risponde con il
 piano della regola migliore e ``status = FALLBACK`` (``fallback_reason = ERROR``).
 
-Le durate mancanti (``duration_min`` nullo) sono stimate con la media degli altri modi della stessa
-attività, o con un valore di default, e compaiono in ``context_adjustments`` con
-``source = DEFAULT_ESTIMATE`` (non è una stima di M1).
+Modello di contesto M1. Se la variabile ``FLOWSYNC_CONTEXT_MODEL`` indica la cartella di un modello
+pubblicato (``python -m m1.serving publish``), il servizio lo carica all'avvio allo stesso modo
+(``loader`` in ``meta.json``). Le durate mancanti (``duration_min`` nullo) sono stimate da M1 con
+il modello del ``domain_profile`` della richiesta: in ``context_adjustments`` compaiono con
+``source = M1_ESTIMATE``, la mediana come ``value``, l'intervallo calibrato (``low``, ``high``) e
+``uncertainty`` = metà della sua ampiezza; ``model_versions.context`` riporta la versione. Senza
+M1, o senza un modello per quel profilo, o se M1 va in errore, la durata è la media degli altri
+modi della stessa attività o un valore di default, con ``source = DEFAULT_ESTIMATE``.
 
 ``options.solver`` (``ATC`` o ``EDD``) è un'estensione del contratto B: chiede esplicitamente una
 regola. Il backend la usa per il confronto con le baseline che il contratto A.4 mostra accanto ai
@@ -62,6 +67,7 @@ from .validation import validate_instance
 DEFAULT_DURATION_MIN = 60
 CACHE_SIZE = 128
 POLICY_ENV = "FLOWSYNC_POLICY_MODEL"
+CONTEXT_ENV = "FLOWSYNC_CONTEXT_MODEL"
 # quota di time_limit_ms oltre la quale non si calcolano altri piani della policy (portafoglio)
 POLICY_TIME_SHARE = 0.5
 
@@ -131,11 +137,14 @@ def _problem(status: int, title: str, detail: str, instance: str,
 
 # ---------------------------------------------------------------- conversione e controlli
 
-def to_instance(spec: ProblemSpec) -> tuple[Instance, list[dict[str, Any]]]:
+def to_instance(spec: ProblemSpec, estimates: dict[tuple[str, int], Any] | None = None
+                ) -> tuple[Instance, list[dict[str, Any]]]:
     """ProblemSpec -> istanza della libreria, con le durate mancanti già stimate.
 
-    Restituisce anche le ``context_adjustments`` (una per ogni durata stimata).
+    ``estimates`` sono le stime di M1 per (attività, indice del modo); dove mancano si usa la
+    stima di default. Restituisce anche le ``context_adjustments`` (una per ogni durata stimata).
     """
+    estimates = estimates or {}
     adjustments: list[dict[str, Any]] = []
     activities: list[Activity] = []
     for act in spec.activities:
@@ -144,9 +153,18 @@ def to_instance(spec: ProblemSpec) -> tuple[Instance, list[dict[str, Any]]]:
         modes: list[Mode] = []
         for idx, mode in enumerate(act.modes):
             if mode.duration_min is None:
-                adjustments.append({"activity_id": act.id, "mode_index": idx, "field": "duration_min",
-                                    "value": guess, "source": "DEFAULT_ESTIMATE", "uncertainty": None})
-                mode = mode.model_copy(update={"duration_min": guess})
+                est = estimates.get((act.id, idx))
+                if est is not None:
+                    value = max(1, round(est.value))
+                    adjustments.append({"activity_id": act.id, "mode_index": idx, "field": "duration_min",
+                                        "value": value, "source": "M1_ESTIMATE",
+                                        "uncertainty": round((est.high - est.low) / 2),
+                                        "low": round(est.low), "high": round(est.high)})
+                else:
+                    value = guess
+                    adjustments.append({"activity_id": act.id, "mode_index": idx, "field": "duration_min",
+                                        "value": guess, "source": "DEFAULT_ESTIMATE", "uncertainty": None})
+                mode = mode.model_copy(update={"duration_min": value})
             modes.append(mode)
         activities.append(act.model_copy(update={"modes": modes}))
     inst = Instance(source=Source(dataset="backend", instance=spec.request_id or "request"),
@@ -172,15 +190,33 @@ def check_spec(spec: ProblemSpec, inst: Instance) -> list[dict[str, str]]:
 
 # ---------------------------------------------------------------- risoluzione
 
+def _estimate(spec: ProblemSpec, warnings: list[str]) -> dict[tuple[str, int], Any] | None:
+    """Stime di M1 per i modi senza durata; None se M1 non c'è, non copre il profilo o va in errore."""
+    if _context is None or not any(m.duration_min is None for a in spec.activities for m in a.modes):
+        return None
+    try:
+        est = _context.estimate(spec)
+    except Exception as exc:  # M1 non deve mai fermare la pianificazione
+        log.exception("M1 %s in errore", _context.version)
+        warnings.append(f"M1 in errore ({type(exc).__name__}): durate mancanti stimate con un valore di default")
+        return None
+    if est is None:
+        warnings.append(f"M1 non ha un modello per il profilo {spec.domain_profile}: "
+                        "durate mancanti stimate con un valore di default")
+    return est
+
+
 def solve(spec: ProblemSpec) -> PlanResult:
     t0 = perf_counter()
-    inst, adjustments = to_instance(spec)
+    warnings: list[str] = []
+    estimates = _estimate(spec, warnings)
+    context_ms = round((perf_counter() - t0) * 1000)
+    inst, adjustments = to_instance(spec, estimates)
     errors = check_spec(spec, inst)
     if errors:
         n = len(errors)
         raise ServiceError(422, "Validation failed", f"La ProblemSpec contiene {n} error{'e' if n == 1 else 'i'}", errors)
 
-    warnings: list[str] = []
     if spec.fixed_assignments:
         warnings.append("fixed_assignments non ancora supportate: ignorate")
 
@@ -201,14 +237,23 @@ def solve(spec: ProblemSpec) -> PlanResult:
     else:
         result = _with_policy(spec, inst, _policy, t0, warnings)
 
-    if adjustments:
-        warnings.append(f"{len(adjustments)} durate mancanti stimate con un valore di default (M1 non disponibile)")
+    n_m1 = sum(a["source"] == "M1_ESTIMATE" for a in adjustments)
+    n_default = len(adjustments) - n_m1
+    if n_default:
+        reason = "" if _context is not None else " (M1 non disponibile)"
+        warnings.append(f"{n_default} durate mancanti stimate con un valore di default{reason}")
+    versions = dict(result.model_versions)
+    timing = dict(result.timing_ms)
+    if n_m1:
+        versions["context"] = _context.version
+        timing["context"] = context_ms
     total = round((perf_counter() - t0) * 1000)
     return result.model_copy(update={
         "request_id": spec.request_id,
         "context_adjustments": adjustments,
+        "model_versions": versions,
         "warnings": warnings + result.warnings,
-        "timing_ms": {**result.timing_ms, "total": total},
+        "timing_ms": {**timing, "total": total},
     })
 
 
@@ -288,6 +333,45 @@ def _load_policy_from_env() -> None:
         log.exception("Impossibile caricare la policy M2 da %s", path)
 
 
+# ---------------------------------------------------------------- modello di contesto M1
+
+_context: Any | None = None       # oggetto con .version (str) e .estimate(spec) -> dict | None
+
+
+def load_context(model_dir: str | Path) -> Any:
+    """Carica un M1 pubblicato con la funzione indicata in ``meta.json["loader"]``."""
+    model_dir = Path(model_dir)
+    meta = json.loads((model_dir / "meta.json").read_text(encoding="utf-8"))
+    loader = meta.get("loader")
+    if not loader or ":" not in loader:
+        raise ValueError(f"{model_dir}: meta.json senza 'loader' (modulo:funzione); "
+                         "pubblica il modello con 'm1.serving publish'")
+    module, func = loader.split(":", 1)
+    context = getattr(importlib.import_module(module), func)(model_dir)
+    if not getattr(context, "version", None) or not callable(getattr(context, "estimate", None)):
+        raise TypeError(f"{loader} non ha restituito un oggetto con version ed estimate")
+    return context
+
+
+def set_context(context: Any | None) -> None:
+    """Imposta (o toglie, con None) il modello M1 in uso; svuota la cache delle risposte."""
+    global _context
+    _context = context
+    _cache.clear()
+
+
+def _load_context_from_env() -> None:
+    path = os.environ.get(CONTEXT_ENV)
+    if not path:
+        log.info("%s non impostata: durate mancanti stimate con un valore di default", CONTEXT_ENV)
+        return
+    try:
+        set_context(load_context(path))
+        log.info("M1 %s caricato da %s", _context.version, path)
+    except Exception:  # il servizio parte comunque, senza M1; /health lo mostra
+        log.exception("Impossibile caricare M1 da %s", path)
+
+
 # ---------------------------------------------------------------- applicazione FastAPI
 
 app = FastAPI(title="FlowSync AI Inference Service", version="0.2.0",
@@ -295,6 +379,7 @@ app = FastAPI(title="FlowSync AI Inference Service", version="0.2.0",
 
 _cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _load_policy_from_env()
+_load_context_from_env()
 
 
 def require_service_key(x_service_key: str | None = Header(default=None)) -> None:
@@ -322,14 +407,18 @@ async def _shape_error(request: Request, exc: RequestValidationError) -> JSONRes
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    loaded = {"policy": _policy.version} if _policy is not None else {}
+    loaded = {}
+    if _policy is not None:
+        loaded["policy"] = _policy.version
+    if _context is not None:
+        loaded["context"] = _context.version
     return {"status": "UP", "models_loaded": loaded,
             "cp_sat_available": importlib.util.find_spec("ortools") is not None}
 
 
 @app.post("/validate", dependencies=[Depends(require_service_key)])
 def validate(spec: ProblemSpec) -> dict[str, Any]:
-    inst, adjustments = to_instance(spec)
+    inst, adjustments = to_instance(spec)       # /validate non stima: conta solo le durate mancanti
     errors = check_spec(spec, inst)
     if errors:
         raise ServiceError(422, "Validation failed", f"La ProblemSpec contiene {len(errors)} errori", errors)
@@ -353,4 +442,5 @@ def optimize(spec: ProblemSpec) -> dict[str, Any]:
     return body
 
 
-__all__ = ["app", "ProblemSpec", "solve", "to_instance", "load_policy", "set_policy"]
+__all__ = ["app", "ProblemSpec", "solve", "to_instance", "load_policy", "set_policy",
+           "load_context", "set_context"]
