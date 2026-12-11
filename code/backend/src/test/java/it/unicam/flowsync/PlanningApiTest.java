@@ -78,14 +78,29 @@ class PlanningApiTest extends AbstractApiTest {
         registry.add("flowsync.ai.retries", () -> 0);
     }
 
-    /** Le attività in fila, nell'ordine della spec, sul primo modo; 60 minuti se la durata manca. */
+    /** {@code features.activity_type} ricevuti dal servizio finto, per attività (FR-28). */
+    private static final Map<String, Object> activityTypes = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Le attività in fila, nell'ordine della spec, sul primo modo. Se la durata manca risponde come M1: 60 minuti,
+     * intervallo 45–80 in {@code context_adjustments}.
+     */
     @SuppressWarnings("unchecked")
     static Map<String, Object> serialPlan(Map<String, Object> spec) {
         List<Map<String, Object>> assignments = new ArrayList<>();
+        List<Map<String, Object>> adjustments = new ArrayList<>();
         int cursor = 0;
         for (Map<String, Object> a : (List<Map<String, Object>>) spec.get("activities")) {
+            Map<String, Object> features = (Map<String, Object>) a.get("features");
+            if (features != null && features.get("activity_type") != null) {
+                activityTypes.put((String) a.get("id"), features.get("activity_type"));
+            }
             Map<String, Object> mode = ((List<Map<String, Object>>) a.get("modes")).get(0);
             int duration = mode.get("duration_min") == null ? 60 : ((Number) mode.get("duration_min")).intValue();
+            if (mode.get("duration_min") == null) {
+                adjustments.add(Map.of("activity_id", a.get("id"), "mode_index", 0, "field", "duration_min",
+                        "value", 60, "source", "M1_ESTIMATE", "uncertainty", 18, "low", 45, "high", 80));
+            }
             Map<String, Object> as = new LinkedHashMap<>();
             as.put("activity_id", a.get("id"));
             as.put("mode_index", 0);
@@ -103,6 +118,7 @@ class PlanningApiTest extends AbstractApiTest {
         result.put("solver", solver == null ? "ATC" : solver);
         result.put("model_versions", Map.of());
         result.put("assignments", assignments);
+        result.put("context_adjustments", adjustments);
         result.put("warnings", List.of());
         return result;
     }
@@ -144,7 +160,19 @@ class PlanningApiTest extends AbstractApiTest {
         throw new AssertionError(requestId + " still PENDING");
     }
 
-    private static final String HORIZON = "\"horizonStart\":\"2027-01-11T08:00:00+01:00\",\"horizonEnd\":\"2027-01-15T17:00:00+01:00\"";
+    @Test
+    void aRequestWithoutCodesSaysThatItProposesAllOpenOrders() throws Exception {
+        // senza codici nel testo si propongono le commesse aperte: va scritto, se no sembra l'elenco della richiesta
+        // precedente (prova della demo, 10/12/2026)
+        mvc.perform(post("/api/v1/plan-requests/interpret").header(AUTH, bearer("pianificatore"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Pianifica la prossima settimana\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preferences[*]").value(org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.startsWith("Nessuna commessa nominata nella richiesta"))));
+    }
+
+    private static final String HORIZON ="\"horizonStart\":\"2027-01-11T08:00:00+01:00\",\"horizonEnd\":\"2027-01-15T17:00:00+01:00\"";
 
     @Test
     void fromTheRequestToTheApprovedPlan() throws Exception {
@@ -187,6 +215,11 @@ class PlanningApiTest extends AbstractApiTest {
                 .andExpect(jsonPath("$.days", hasSize(5)))
                 .andExpect(jsonPath("$.bars", hasSize(4)))
                 .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].estimate.value").value(org.hamcrest.Matchers.contains(60)))
+                // FR-28: l'intervallo stimato da M1 arriva nel Gantt; il tipo di attività è andato al servizio AI
+                .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].declaredMin").value(org.hamcrest.Matchers.contains((Object) null)))
+                .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].estimate.low").value(org.hamcrest.Matchers.contains(45)))
+                .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].estimate.high").value(org.hamcrest.Matchers.contains(80)))
+                .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/A')].estimate").value(org.hamcrest.Matchers.contains((Object) null)))
                 .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].durations.ROSSI").value(org.hamcrest.Matchers.contains(90)))
                 .andExpect(jsonPath("$.dueByOrder['P-901']").value(960));          // martedì 17:00 = fine del secondo giorno
 
@@ -214,7 +247,10 @@ class PlanningApiTest extends AbstractApiTest {
         String versionId = JsonPath.read(modified, "$.planId");
         mvc.perform(get("/api/v1/plans/" + versionId + "/gantt").header(AUTH, bearer("pianificatore")))
                 .andExpect(jsonPath("$.manualChanges").value(1))
-                .andExpect(jsonPath("$.solver").value("MANUAL"));
+                .andExpect(jsonPath("$.solver").value("MANUAL"))
+                // la versione modificata conserva l'intervallo della stima dove l'attività non è cambiata
+                .andExpect(jsonPath("$.bars[?(@.activityId == 'P-901/B')].estimate.low").value(org.hamcrest.Matchers.contains(45)));
+        org.assertj.core.api.Assertions.assertThat(activityTypes).containsEntry("P-901/A", "Taglio").containsEntry("P-901/B", "Collaudo");
 
         // la versione di partenza non è più decidibile
         mvc.perform(post("/api/v1/plans/" + planId + "/decisions").header(AUTH, bearer("pianificatore"))

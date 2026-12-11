@@ -17,6 +17,7 @@ from dispatcher.simulator import Rule
 
 from .policy import rule_from_scorer
 from .ranker import load, make_scorer
+from .trace import traced_rule, tracer_from_env
 
 LOADER = "m2.serving:load_policy"
 
@@ -40,4 +41,8 @@ def load_policy(model_dir: Path) -> LoadedPolicy:
         with lock:
             return list(base(rows))
 
+    tracer = tracer_from_env()            # FLOWSYNC_M2_TRACE: ogni decisione su file (m2.trace)
+    if tracer is not None:
+        return LoadedPolicy(meta["version"], meta.get("kind", "?"),
+                            lambda: traced_rule(scorer, tracer, meta["version"]), meta)
     return LoadedPolicy(meta["version"], meta.get("kind", "?"), lambda: rule_from_scorer(scorer), meta)

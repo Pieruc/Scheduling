@@ -57,7 +57,18 @@ flowsync:
     service-key: ${AI_SERVICE_KEY:}     # header X-Service-Key, se il servizio lo richiede
     time-limit-ms: 5000                # va nella ProblemSpec; l'attesa della risposta è time-limit + 2 s
     connect-timeout: PT2S
-    retries: 1
+    retries: 1                         # nuovi tentativi, solo su 503 e timeout (contratto B.4)
+    retry-backoff: PT0.5S              # attesa tra un tentativo e l'altro
+    breaker-window: 20                 # circuit breaker: apre al 50% di errori sulle ultime 20 chiamate
+    breaker-wait: PT30S                # ... e riprova dopo 30 s
+  llm:
+    # LLM locale che legge il testo della richiesta (A.4), API compatibile OpenAI (LM Studio, Ollama).
+    # Spento di default: la richiesta la leggono le regole, come nella demo.
+    enabled: ${LLM_ENABLED:false}
+    base-url: ${LLM_BASE_URL:http://localhost:1234/v1}   # LM Studio; Ollama: http://localhost:11434/v1
+    model: ${LLM_MODEL:google/gemma-3-4b}               # l'id che dà GET {base-url}/models
+    timeout: ${LLM_TIMEOUT:PT180S}                      # oltre, si usano le regole (Gemma 4: 20-60 s)
+    max-tokens: ${LLM_MAX_TOKENS:2000}                  # i modelli che ragionano (Gemma 4) ne usano ~700
 
 ---
 # Profilo dev: dati di esempio (utenti demo, officina, commesse C-101…C-104) e valori di comodo.
@@ -85,3 +96,14 @@ flowsync:
   security:
     jwt:
       secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+
+---
+# Profilo vuoto, sempre insieme a dev ("dev,vuoto"): schema completo ma nessun impianto. Il seed è db/seed-vuoto
+# (utenti di prova, profili di dominio, modello M2 attivo); risorse e commesse si caricano dopo via API. Non si
+# mescola con il seed dell'officina: per passare dall'uno all'altro si ricrea il database (docker compose down -v).
+spring:
+  config:
+    activate:
+      on-profile: vuoto
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed-vuoto

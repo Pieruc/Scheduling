@@ -226,6 +226,10 @@ public final class PlanningContext {
             m.put("job_id", a.orderCode());
             m.put("required_skills", a.requiredSkills());
             m.put("modes", modes);
+            if (a.name() != null && !a.name().isBlank()) {
+                // per M1 (FR-28): il tipo di attività è il suo nome; la quantità non è ancora nel database
+                m.put("features", Map.of("activity_type", a.name()));
+            }
             acts.add(m);
         }
         spec.put("activities", acts);

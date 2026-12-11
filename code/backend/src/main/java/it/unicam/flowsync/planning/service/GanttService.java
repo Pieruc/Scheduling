@@ -55,6 +55,7 @@ public class GanttService {
         List<Bar> bars = PlanAssembler.barsOf(plan, ctx);
         Map<String, Integer> planned = bars.stream().collect(Collectors.toMap(Bar::activityId, b -> b.end() - b.start()));
         Map<String, Map<String, Integer>> durations = ctx.durations(planned);
+        Map<String, PlanAssembler.Range> estimates = PlanAssembler.estimatesOf(plan);
         Set<String> manual = plan.getAssignments().stream().filter(Assignment::isManuallyModified)
                 .map(a -> PlanningContext.specId(a.getActivity().getWorkOrder().getCode(), a.getActivity().getCode()))
                 .collect(Collectors.toSet());
@@ -86,7 +87,9 @@ public class GanttService {
                 .map(b -> {
                     PlanningContext.ActivityInfo a = ctx.activities().get(b.activityId());
                     Integer declared = a.modes().get(b.resourceId());
-                    Estimate estimate = declared == null ? new Estimate(b.end() - b.start(), null, null, null) : null;
+                    PlanAssembler.Range range = estimates.get(b.activityId());
+                    Estimate estimate = declared == null ? new Estimate(b.end() - b.start(),
+                            range == null ? null : range.low(), range == null ? null : range.high(), null) : null;
                     return new GanttBar(b.activityId(), a.name(), a.orderCode(), b.resourceId(), b.start(), b.end(),
                             durations.get(b.activityId()), declared, estimate, manual.contains(b.activityId()));
                 })

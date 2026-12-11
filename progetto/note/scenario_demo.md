@@ -311,3 +311,32 @@ Visti nella prova nel frontend dell'8 dicembre, dal più grave:
 3. Guarda solver ed etichette come li vedrà il pubblico (Passo 5).
 4. Scrivi un **nuovo** seed (V107, …): V106 è già applicato sui DB di sviluppo e non si modifica.
 5. Ripeti Passo 7 e Passo 8, poi Passo 9.
+
+## Lista per Mattia (frontend)
+
+Raccolta il 10 dicembre 2026 provando il percorso della demo via API, con approvazione e ripianificazione. In ordine
+di importanza per la demo:
+
+1. **Baseline senza piano.** Dopo un guasto EDD (o ATC) può non trovare un piano. Fino al 10 dicembre il backend la
+   mandava con `kpis: null`, e `BaselineComparison` legge `r.kpis.totalTardinessMin`: la pagina dei piani sarebbe andata in
+   errore. Dal 10 dicembre il backend non la manda più (contratto A.4): `baselines` può avere un solo elemento o
+   nessuno. Da controllare che la tabella regga con una sola regola.
+2. **Piani firmati da una regola.** Quando il portafoglio sceglie ATC per tutte e tre le varianti (successo in una
+   ripianificazione con il laser fermo), le schede dicono «Regola ATC (riserva)» tre volte. Valutare un'etichetta
+   come «Regola ATC: più economica della policy su questi dati». Oggi il motivo non arriva al frontend: se serve, va aggiunto al contratto (backend).
+3. **Scadenze come «Vincoli rigidi»** nell'interpretazione, ma due commesse finiscono in ritardo (già nei punti
+   aperti).
+4. **Colori del Gantt** che si ripetono (C-102, C-107 e C-108 blu, già nei punti aperti).
+5. **Testo senza commesse.** Dal 10 dicembre l'interpretazione aggiunge tra le `preferences` «Nessuna commessa
+   nominata nella richiesta: propongo tutte quelle aperte (N)». Nessuna modifica necessaria: il frontend le mostra
+   già. Il frontend non eredita commesse dalla richiesta precedente (controllato: `key={result.n}`).
+6. **Fermi su più giorni** nei vincoli: dal 10 dicembre il testo riporta anche il giorno di fine («gio 10 dic,
+   17:41 – ven 18 dic, 17:00»). Nessuna modifica necessaria.
+7. **«confidenza 0%» sulla stima di M1.** Nel pannello dell'attività selezionata la stima di M1 si legge «2 h 12
+   (56 min – 6 h 55, confidenza 0%)», ma il backend manda `estimate.confidence: null` (M1 dà un intervallo, non una
+   confidenza). Con `null` la confidenza non va mostrata. Visto nel browser il 10 dicembre (REQ-0002, C-101/V).
+
+**Con M1 caricato i numeri cambiano** (10 dicembre, DB ricreato, REQ-0002): M1 stima la verniciatura di C-101 in
+132 minuti (intervallo 56–415) invece dei 60 di default. I tre piani sono ora tutti diversi e tutti della policy:
+Economico 2 in ritardo, 4.328 €; Bilanciato 2 in ritardo (14 h 35), 4.304 €; Veloce 3 in ritardo, 4.260 €; ATC 20 h
+07 di ritardo, 4.280 €; EDD 15 h 05, 4.324 €. La tabella del Passo 7 vale solo senza M1.

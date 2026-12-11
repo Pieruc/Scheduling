@@ -147,8 +147,12 @@ def solve(inst: Instance, time_limit_s: float = 10.0, workers: int = 8,
     elapsed = round((perf_counter() - t0) * 1000)
     plan = PlanResult(status="OK", solver="CP_SAT", assignments=assignments, kpis=kpis,
                       timing_ms={"cp_sat": round(solver.wall_time * 1000), "total": elapsed})
-    return finish(status, plan, cost=objective.cost(inst, kpis, scale),
-                  lower_bound=round(bound / SCALE, 6),
+    cost = objective.cost(inst, kpis, scale)
+    # I pesi del modello sono arrotondati a interi, quindi obiettivo e bound di CP-SAT misurano
+    # un costo leggermente diverso da objective.cost (fino a qualche per mille). Il bound si
+    # riporta sulla scala del costo con lo stesso rapporto dimostrato da CP-SAT (decisione T6).
+    return finish(status, plan, cost=cost,
+                  lower_bound=round(cost * bound / obj, 6) if obj > 0 else round(bound / SCALE, 6),
                   gap=round((obj - bound) / obj, 6) if obj > 0 else 0.0, **hint_extra)
 
 

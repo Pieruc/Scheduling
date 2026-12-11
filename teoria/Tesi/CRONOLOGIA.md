@@ -37,6 +37,16 @@ l'aggiornamento della tesi dello stesso giorno.
 - [ ] **Frontend sul backend vero** (27 novembre): i riquadri lo dicono, ma la colonna FE della
   tabella dei requisiti (`later/03_requirements`) e il testo di `later/05b_functionalities` e
   `later/09_user_guide` descrivono ancora il frontend sul mock. È la parte di Mattia.
+- [ ] **Backend del 10 dicembre** (non committato): ripianificazione provata da capo a fondo sullo scenario della
+  demo; baseline senza piano non più restituite; circuit breaker e nuovi tentativi solo su 503 e timeout (B.4);
+  FR-28 in parte (tipo di attività verso M1, intervallo della stima nel Gantt; manca la quantità). `mvn test`: 105
+  test verdi. Capitoli: `later/06_implementation`, `later/03_requirements` (FR-28).
+- [ ] **LLM locale per l'interpretazione** (10 dicembre, non committato, spento di default): l'LLM legge solo
+  l'intenzione, il backend controlla e ricade sulle regole. Provato con Gemma 4 12B via LM Link (30–45 s). Capitoli:
+  `later/06_implementation`, `05_architecture`.
+- [ ] **Impianto caricato dall'LLM** (10 dicembre, non committato): database vuoto (profilo `vuoto`), mobilificio
+  descritto a parole e letto da Gemma 4 12B con `scripts/impianto_llm.py`, poi pianificato con LLM, M1 e M2. Mostra che il
+  modello è generico (cambia l'impianto, non il codice). Capitoli: `later/06_implementation`, `05_architecture`.
 - [ ] **Decisione presa a M1** (18 dicembre, con la demo): in `03_gantt` c'è l'esito della valutazione, non la
   decisione presa con il relatore.
 
@@ -182,7 +192,47 @@ confronto → Gantt funzionante; procedimento, prova generale e punti aperti in 
 *Tesi:* `later/05b_functionalities` (pagina del modello: "fallback chain", di Mattia), `03_gantt` (esito di M1,
 dopo il 18 dicembre).
 
+**9 dicembre (AI, non committato).** Dopo il merge con il lavoro di Leonardo: riferimenti agli esperimenti
+rinumerati (`code/ai/README.md`: convertitori → E13; `m1/__init__.py`: M1 → E11 ed E12). Il `lower_bound` del
+teacher ora sta sulla scala del costo (precisazione di T6): prima, per i pesi arrotondati a interi, poteva
+superare il costo e `test_never_worse_than_dispatching_rules[PA]` falliva. Test AI: 154 passati, 9 saltati.
+*Tesi:* nessun capitolo da toccare.
+
 **9 dicembre (thesis, non committato).** Milestone M1 spostata dall'11 al 18 dicembre, insieme alla demo del
 sistema; l'11 dicembre resta solo una consegna. Presentazione di M1 aggiornata e rinominata
 `progetto/Presentazione/P06-18Dec-v1.pptx`.
 *Tesi:* `03_gantt` (tabella delle milestone, riquadro di stato, elenco delle milestone): fatto.
+
+**10 dicembre (backend, docs, non committato).** Prova via API del percorso della demo con approvazione e
+ripianificazione dopo un guasto: funziona. Corretti tre difetti del backend (baseline senza piano restituite con KPI
+nulli, interpretazione senza codici che sembrava ereditare le commesse, fermi su più giorni scritti male), con 5 test
+nuovi. Nuovi `scripts/demo.sh` e `scripts/demo_e2e.py` nella radice, `progetto/note/copione_demo.md` e la lista per Mattia in fondo a
+`scenario_demo.md` (dettagli in `code/backend/CHANGELOG.md`). Misurato: Bilanciato e Veloce coincidono perché su questo
+scenario tutti i piani candidati finiscono al minuto 1440, quindi il peso del Veloce sulla fine dei lavori non sceglie
+niente; succede anche con il cursore dei setup a 5 e a 7.
+*Tesi:* `later/06_implementation` (ripianificazione provata), `03_gantt` (demo, dopo il 18 dicembre).
+
+**10 dicembre (backend, non committato).** FR-28 in parte: la ProblemSpec porta `features.activity_type`, il backend
+salva l'intervallo delle durate stimate da M1 (`context_adjustments`) e il Gantt lo restituisce; manca la quantità.
+Circuit breaker di Resilience4j nel client del servizio AI e nuovo tentativo solo su 503 e timeout, come da
+contratto B.4 (dettagli in `code/backend/CHANGELOG.md`).
+*Tesi:* `later/06_implementation` (client del servizio AI, durate stimate), `later/03_requirements` (FR-28 parziale).
+
+**10 dicembre (AI, non committato).** Tracciamento della policy M2 in esercizio: con `FLOWSYNC_M2_TRACE` ogni
+decisione (candidati, 23 feature, punteggi, scelta) va in un file JSON Lines, e `python -m m2.trace_view` la mostra
+dal vivo nel browser (decisione P9). Il piano non cambia; test AI: 161 passati, 9 saltati.
+*Tesi:* `later/05_ai_module` (osservabilità della policy), eventualmente una figura del visore.
+
+**10 dicembre (backend, non committato).** Interpretazione della richiesta con un LLM locale (per esempio Gemma 3
+4B con LM Studio), spenta di default: l'LLM estrae commesse, periodo e preferenze scegliendo da un calendario e da un
+elenco di commesse dati nel prompt, con risposta vincolata a uno schema JSON; il backend ricontrolla ogni campo e,
+se l'LLM sbaglia o non risponde, usa le regole. Il contratto A.4 non cambia. Provato con Gemma 4 12B su un altro PC
+via LM Link: 30–45 s a richiesta, perché il modello ragiona prima di rispondere. `mvn test`: 115 verdi.
+*Tesi:* `later/06_implementation`, `05_architecture`.
+
+**10 dicembre (backend e strumenti, non committato).** Database vuoto (profilo Spring `vuoto`, seed con soli utenti,
+profili e modello M2) e `scripts/impianto_llm.py`: un impianto descritto a parole (un mobilificio inventato) lo legge Gemma 4
+12B, una parte per volta e con schemi JSON, lo script lo controlla e lo carica via API. Poi la pianificazione da capo
+a fondo: richiesta letta dall'LLM (anche «tranne la libreria dello Studio Ferri»), durate mancanti stimate da M1,
+piani costruiti dalla policy M2, nessun ritardo.
+*Tesi:* `later/06_implementation`, `05_architecture` (genericità del modello).

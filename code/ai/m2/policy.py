@@ -19,6 +19,9 @@ from dispatcher.simulator import Candidate, Dispatcher, Rule
 from .features import FeatureContext, candidate_features
 
 Scorer = Callable[[list[list[float]]], Sequence[float]]
+# Chiamata a ogni passo: dispatcher, candidati, feature, punteggi, indice scelto. Con un solo
+# candidato feature e punteggi sono None (lo scorer non viene chiamato). Serve al tracciamento.
+OnStep = Callable[[Dispatcher, list[Candidate], "list[list[float]] | None", "Sequence[float] | None", int], None]
 
 
 def argmax(scores: Sequence[float]) -> int:
@@ -30,7 +33,7 @@ def argmax(scores: Sequence[float]) -> int:
     return best
 
 
-def rule_from_scorer(scorer: Scorer) -> Rule:
+def rule_from_scorer(scorer: Scorer, on_step: OnStep | None = None) -> Rule:
     """Una ``Rule`` che sceglie il candidato col punteggio più alto secondo ``scorer``.
 
     Con un solo candidato non c'è scelta e lo scorer non viene chiamato. Il contesto delle feature
@@ -40,6 +43,8 @@ def rule_from_scorer(scorer: Scorer) -> Rule:
 
     def rule(disp: Dispatcher, cands: list[Candidate]) -> Candidate:
         if len(cands) == 1:
+            if on_step is not None:
+                on_step(disp, cands, None, None, 0)
             return cands[0]
         if state["inst"] is not disp.instance:
             state["inst"], state["ctx"] = disp.instance, FeatureContext(disp.instance)
@@ -47,7 +52,10 @@ def rule_from_scorer(scorer: Scorer) -> Rule:
         scores = scorer(rows)
         if len(scores) != len(cands):
             raise ValueError(f"lo scorer ha dato {len(scores)} punteggi per {len(cands)} candidati")
-        return cands[argmax(scores)]
+        best = argmax(scores)
+        if on_step is not None:
+            on_step(disp, cands, rows, scores, best)
+        return cands[best]
 
     return rule
 

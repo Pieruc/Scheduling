@@ -140,6 +140,57 @@ public class PlanAssembler {
         return bars;
     }
 
+    /** Intervallo di una durata stimata da M1 (10° e 90° percentile calibrati), in minuti. */
+    public record Range(Integer low, Integer high) {
+    }
+
+    /**
+     * Le stime di M1 ({@code context_adjustments} con {@code source = M1_ESTIMATE}) per attività, sul modo che il piano
+     * ha scelto. Le stime di default (M1 non disponibile) non hanno intervallo e non compaiono.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Range> estimatesOf(Map<String, Object> planResult) {
+        Map<String, Object> modeOf = new LinkedHashMap<>();
+        for (Map<String, Object> a : (List<Map<String, Object>>) planResult.getOrDefault("assignments", List.of())) {
+            modeOf.put((String) a.get("activity_id"), a.get("mode_index"));
+        }
+        Map<String, Range> out = new LinkedHashMap<>();
+        Object adjustments = planResult.get("context_adjustments");
+        if (!(adjustments instanceof List<?> list)) {
+            return out;
+        }
+        for (Object o : list) {
+            if (!(o instanceof Map<?, ?> adj) || !"M1_ESTIMATE".equals(adj.get("source"))
+                    || !"duration_min".equals(adj.get("field"))) {
+                continue;
+            }
+            String activity = (String) adj.get("activity_id");
+            Object mode = modeOf.get(activity);
+            if (mode != null && adj.get("mode_index") != null
+                    && ((Number) mode).intValue() != ((Number) adj.get("mode_index")).intValue()) {
+                continue;                                               // stima di un modo che il piano non usa
+            }
+            out.put(activity, new Range(intOrNull(adj.get("low")), intOrNull(adj.get("high"))));
+        }
+        return out;
+    }
+
+    /** Le stesse stime lette dalle assegnazioni salvate di un piano (per le versioni MODIFY). */
+    public static Map<String, Range> estimatesOf(Plan plan) {
+        Map<String, Range> out = new LinkedHashMap<>();
+        for (Assignment a : plan.getAssignments()) {
+            if (a.getEstimateP10Min() != null || a.getEstimateP90Min() != null) {
+                out.put(PlanningContext.specId(a.getActivity().getWorkOrder().getCode(), a.getActivity().getCode()),
+                        new Range(a.getEstimateP10Min(), a.getEstimateP90Min()));
+            }
+        }
+        return out;
+    }
+
+    private static Integer intOrNull(Object o) {
+        return o instanceof Number n ? (int) Math.round(n.doubleValue()) : null;
+    }
+
     public static List<Bar> barsOf(Plan plan, PlanningContext ctx) {
         Map<Long, String> specIdOf = new LinkedHashMap<>();
         ctx.activities().values().forEach(a -> specIdOf.put(a.id(), a.specId()));
@@ -157,10 +208,11 @@ public class PlanAssembler {
      * Crea il piano con assegnazioni e KPI e lo aggiunge alla richiesta (il salvataggio segue per cascata).
      *
      * @param manual attività spostate a mano (decisione MODIFY)
+     * @param estimates intervallo delle durate stimate da M1, per attività ({@link #estimatesOf(Map)})
      */
     public Plan newPlan(PlanningRequest request, PlanningContext ctx, Plan.Variant variant, Plan.Solver solver,
                         List<Bar> bars, Map<String, Double> weights, String modelVersion, boolean fallback,
-                        Double confidence, Set<String> manual) {
+                        Double confidence, Set<String> manual, Map<String, Range> estimates) {
         Plan plan = new Plan();
         plan.setRequest(request);
         plan.setVariant(variant);
@@ -183,6 +235,11 @@ public class PlanAssembler {
             a.setStartAt(ctx.scale().toInstant(b.start(), false));
             a.setEndAt(ctx.scale().toInstant(b.end(), true));
             a.setEstimatedDurationMin(b.end() - b.start());
+            Range range = estimates.get(b.activityId());
+            if (range != null) {
+                a.setEstimateP10Min(range.low());
+                a.setEstimateP90Min(range.high());
+            }
             a.setManuallyModified(manual.contains(b.activityId()));
             a.setLocked(ctx.frozen().containsKey(b.activityId()));       // ripianificazione: già iniziata
             plan.getAssignments().add(a);

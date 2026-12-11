@@ -173,7 +173,8 @@ public class DecisionService {
 
         Plan version = assembler.newPlan(plan.getRequest(), ctx,
                 plan.getVariant() == null ? Plan.Variant.BALANCED : plan.getVariant(), Plan.Solver.MANUAL,
-                result.bars(), toDoubles(plan.getObjectiveWeights()), plan.getModelVersion(), false, null, manual);
+                result.bars(), toDoubles(plan.getObjectiveWeights()), plan.getModelVersion(), false, null, manual,
+                PlanAssembler.estimatesOf(plan));
         version.setParentPlan(plan);
         version.setLabel(plan.getLabel() + " (modificato)");
         plans.save(version);

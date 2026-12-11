@@ -279,6 +279,19 @@ caricatore), `model_version.json` (record del contratto C con le metriche della 
 `model_version.sql` (INSERT per la tabella `model_version` del backend, da eseguire a mano). Una
 versione pubblicata non si sovrascrive (decisione P7).
 
+### Vedere dal vivo cosa riceve e decide la policy (M2)
+
+```bash
+FLOWSYNC_M2_TRACE=../../dati/tracce/m2.jsonl \
+FLOWSYNC_POLICY_MODEL=../../dati/modelli/pubblicati/m2-lgbm-1.0.0 \
+    .venv/bin/python -m uvicorn dispatcher.service:app --port 8000
+.venv/bin/python -m m2.trace_view ../../dati/tracce/m2.jsonl       # http://localhost:8765
+```
+
+Per ogni piano costruito dalla policy: i pesi dell'obiettivo e, a ogni passo, i candidati con le 23
+feature, il punteggio del modello e la scelta (decisione P9). Senza `FLOWSYNC_M2_TRACE` non si scrive
+niente.
+
 ### Convertire i log di eventi per M1
 
 ```bash

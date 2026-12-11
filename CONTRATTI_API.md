@@ -275,7 +275,9 @@ La generazione è **asincrona**: la richiesta risponde subito 202 e il frontend 
 ```
 
 I KPI sono in **minuti di lavoro** (`makespanMin`, `totalTardinessMin`, `overtimeMin`) e
-`estimatedCost` in euro (richiede `costPerHour` delle risorse). Approvando un piano, gli altri
+`estimatedCost` in euro (richiede `costPerHour` delle risorse). In `baselines` compaiono solo le regole
+che hanno trovato un piano, sempre con i loro `kpis`: dopo un guasto EDD può non trovarlo, e allora
+l'elenco ha solo ATC o è vuoto *(10/12/2026)*. Approvando un piano, gli altri
 della stessa richiesta passano a `SUPERSEDED`.
 
 **Gantt.** `GET /plans/{id}/gantt` restituisce il piano **già convertito dal backend** nella
@@ -599,6 +601,10 @@ parte lo stesso e usa le regole), `{"policy": "m2-lgbm-1.0.0"}` con la policy.
 | Retry | 2 tentativi, backoff 500 ms, solo su 503 e timeout (mai su 422) |
 | Circuit breaker | apre al 50% di errori su 20 chiamate, riprova dopo 30 s |
 | Circuit aperto | Il piano passa a `FAILED`, audit `AI_UNAVAILABLE`; il backend non calcola piani in proprio |
+
+*(10/12/2026)* Implementato così nel backend: «2 tentativi» = la chiamata più un nuovo tentativo
+(`flowsync.ai.retries: 1`); per il circuit breaker una chiamata con i suoi tentativi conta una volta;
+i 4xx non contano come errori. Il servizio spento (connessione rifiutata) non si riprova.
 
 `request_id` rende `/optimize` idempotente: un retry con lo stesso id restituisce lo
 stesso risultato (cache di breve durata nel servizio).

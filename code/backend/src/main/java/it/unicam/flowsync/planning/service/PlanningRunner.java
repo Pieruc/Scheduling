@@ -126,7 +126,8 @@ public class PlanningRunner {
                     }
                     assembler.newPlan(r, ctx, o.variant(), Plan.Solver.valueOf((String) o.result().get("solver")),
                             withFrozen(ctx, PlanAssembler.barsOf(o.result())), o.weights(), modelVersion(o.result()),
-                            "FALLBACK".equals(o.result().get("status")), confidence(o.result()), Set.of());
+                            "FALLBACK".equals(o.result().get("status")), confidence(o.result()), Set.of(),
+                            PlanAssembler.estimatesOf(o.result()));
                 }
                 r.setBaselines(baselines);
                 r.setElapsedMs(elapsed);

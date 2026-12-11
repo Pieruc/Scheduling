@@ -5,20 +5,29 @@ import it.unicam.flowsync.configuration.domain.Unavailability;
 import it.unicam.flowsync.configuration.repository.UnavailabilityRepository;
 import it.unicam.flowsync.orders.domain.WorkOrder;
 import it.unicam.flowsync.orders.repository.WorkOrderRepository;
+import it.unicam.flowsync.planning.llm.LlmReader;
+import it.unicam.flowsync.planning.llm.LlmReader.LlmFailure;
+import it.unicam.flowsync.planning.llm.LlmReader.OrderLine;
+import it.unicam.flowsync.planning.llm.LlmReader.Reading;
 import it.unicam.flowsync.planning.web.PlanningDtos.InterpretResponse;
 import it.unicam.flowsync.planning.web.PlanningDtos.MissingData;
 import it.unicam.flowsync.planning.web.PlanningDtos.Weights;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -38,10 +47,16 @@ import java.util.regex.Pattern;
  * setup). Le commesse già pianificate entrano se la richiesta copre tutto il loro piano ({@link PlannedOrders}).
  * Propone le domande per i dati mancanti (scadenze). La risposta ha la forma del contratto, quindi un LLM potrà sostituire queste regole
  * senza cambiare il frontend.
+ * <p>
+ * Con {@code flowsync.llm.enabled} il testo lo legge prima un LLM locale ({@link LlmReader}): commesse, periodo e
+ * preferenze. Ogni campo si ricontrolla (codici che esistono, periodo sensato) e, se non va, vale quello delle regole;
+ * se l'LLM non risponde vale tutto quello delle regole. Vincoli e dati mancanti li calcola sempre il backend. La
+ * chiamata all'LLM sta fuori dalla transazione, per non tenere occupata una connessione al database per secondi.
  */
 @Service
 public class InterpretService {
 
+    private static final Logger log = LoggerFactory.getLogger(InterpretService.class);
     private static final ZoneId ZONE = ZoneId.of("Europe/Rome");
     private static final LocalTime DAY_START = LocalTime.of(8, 0);
     private static final LocalTime DAY_END = LocalTime.of(17, 0);
@@ -70,29 +85,77 @@ public class InterpretService {
     private final UnavailabilityRepository unavailabilities;
     private final PlannedOrders planned;
     private final Clock clock;
+    private final LlmReader llm;
+    private final TransactionTemplate tx;
 
     @Autowired
-    public InterpretService(WorkOrderRepository orders, UnavailabilityRepository unavailabilities, PlannedOrders planned) {
-        this(orders, unavailabilities, planned, Clock.system(ZONE));
+    public InterpretService(WorkOrderRepository orders, UnavailabilityRepository unavailabilities, PlannedOrders planned,
+                            LlmReader llm, PlatformTransactionManager transactions) {
+        this(orders, unavailabilities, planned, Clock.system(ZONE), llm, readOnly(transactions));
     }
 
     InterpretService(WorkOrderRepository orders, UnavailabilityRepository unavailabilities, PlannedOrders planned,
-                     Clock clock) {
+                     Clock clock, LlmReader llm, TransactionTemplate tx) {
         this.orders = orders;
         this.unavailabilities = unavailabilities;
         this.planned = planned;
         this.clock = clock;
+        this.llm = llm;
+        this.tx = tx;
     }
 
-    @Transactional(readOnly = true)
+    private static TransactionTemplate readOnly(PlatformTransactionManager transactions) {
+        TransactionTemplate t = new TransactionTemplate(transactions);
+        t.setReadOnly(true);
+        return t;
+    }
+
+    /** Cosa ha detto l'LLM: la lettura, oppure perché non c'è (null se l'LLM è spento). */
+    record LlmOutcome(Reading reading, String failure) {
+    }
+
     public InterpretResponse interpret(String text) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        LlmOutcome llmOutcome = askLlm(text, now);       // fuori dalla transazione: può durare secondi
+        return tx.execute(status -> interpret(text, now, llmOutcome));
+    }
+
+    private LlmOutcome askLlm(String text, LocalDateTime now) {
+        if (llm == null || !llm.enabled()) {
+            return null;
+        }
+        List<OrderLine> lines = orders.findAllByOrderByCodeAsc().stream()
+                .map(o -> new OrderLine(o.getCode(), o.getStatus().name(), o.getTitle(), o.getClientName())).toList();
+        try {
+            return new LlmOutcome(llm.read(text, now, lines), null);
+        } catch (LlmFailure e) {
+            log.warn("LLM non disponibile, uso le regole: {}", e.getMessage());
+            return new LlmOutcome(null, e.getMessage());
+        }
+    }
+
+    InterpretResponse interpret(String text, LocalDateTime now, LlmOutcome llmOutcome) {
         String lower = text.toLowerCase(Locale.ITALIAN);
         Map<String, WorkOrder> all = new LinkedHashMap<>();
         orders.findAllByOrderByCodeAsc().forEach(o -> all.put(o.getCode(), o));
+        Reading reading = llmOutcome == null ? null : llmOutcome.reading();
 
-        Set<String> mentioned = codesIn(text);
         List<String> preferences = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        Set<String> mentioned = codesIn(text);
+        if (reading != null) {                           // codici dell'LLM: solo quelli che esistono
+            Set<String> fromLlm = new LinkedHashSet<>();
+            for (String code : reading.orderIds()) {
+                if (all.containsKey(code)) {
+                    fromLlm.add(code);
+                } else {
+                    preferences.add("Commessa " + code + " indicata dall'LLM ma inesistente: ignorata");
+                }
+            }
+            if (!fromLlm.isEmpty()) {                    // lista vuota: decidono i codici scritti nel testo
+                mentioned = fromLlm;
+            }
+        }
         List<WorkOrder> candidates = new ArrayList<>();
         for (String code : mentioned) {
             if (all.containsKey(code)) {
@@ -122,12 +185,31 @@ public class InterpretService {
                 }
             }
         }
+        // senza codici nel testo si propongono tutte le commesse aperte: va detto, se no sembra che la richiesta
+        // erediti le commesse di quella precedente
+        if (mentioned.isEmpty()) {
+            preferences.add(selected.isEmpty()
+                    ? "Nessuna commessa nominata nella richiesta e nessuna commessa aperta da pianificare."
+                    : "Nessuna commessa nominata nella richiesta: propongo tutte quelle aperte (" + selected.size()
+                            + "). Togli dall'elenco quelle da non pianificare.");
+        }
         // periodo e sostituzioni vanno tra le preferenze, dove il frontend mostra già le commesse escluse;
         // weightNotes resta per le spiegazioni dei pesi
         replaced.forEach(planId -> preferences.add("Le commesse di " + planId + " sono già pianificate: se approvi il nuovo "
                 + "piano, " + planId + " viene sostituito."));
 
-        Period period = period(lower, LocalDateTime.now(clock));
+        // come le regole: solo la fine ("entro venerdì 18") parte da oggi, solo l'inizio dura cinque giorni lavorativi
+        LocalDate llmFrom = reading == null ? null
+                : reading.from() != null ? reading.from() : reading.to() != null ? now.toLocalDate() : null;
+        LocalDate llmTo = reading == null ? null
+                : reading.to() != null ? reading.to() : llmFrom != null ? plusWorkingDays(llmFrom, 4) : null;
+        Period period = reading != null && sensible(llmFrom, llmTo, now.toLocalDate())
+                ? fromDates(llmFrom, llmTo, "Periodo letto dalla richiesta (LLM): da ", now)
+                : period(lower, now);
+        if (llmFrom != null && !sensible(llmFrom, llmTo, now.toLocalDate())) {
+            preferences.add("Il periodo indicato dall'LLM (" + reading.from() + " – " + reading.to()
+                    + ") non è valido: uso quello letto con le regole.");
+        }
         OffsetDateTime horizonStart = period.start().atZone(ZONE).toOffsetDateTime();
         OffsetDateTime horizonEnd = period.end().atZone(ZONE).toOffsetDateTime();
         if (period.explanation() != null) {
@@ -143,17 +225,20 @@ public class InterpretService {
             punctuality = scaled(w.get("weightedTardiness"), punctuality);
             setup = scaled(w.get("setup"), setup);
         }
-        if (lower.contains("straordinar")) {
+        boolean avoidOvertime = reading != null ? reading.avoidOvertime() : lower.contains("straordinar");
+        boolean onTime = reading != null ? reading.onTime() : lower.matches("(?s).*(puntual|in tempo|scadenz|ritard|urgent).*");
+        boolean fewSetups = reading != null ? reading.fewSetups() : lower.matches("(?s).*(setup|cambi|attrezzaggi).*");
+        if (avoidOvertime) {
             overtime = 8;
             preferences.add("Evitare gli straordinari");
             notes.add("“Evitare straordinari” è salito a 8 perché lo hai scritto nella richiesta.");
         }
-        if (lower.matches("(?s).*(puntual|in tempo|scadenz|ritard|urgent).*")) {
+        if (onTime) {
             punctuality = 9;
             preferences.add("Rispettare le scadenze");
             notes.add("“Puntualità” è salita a 9 perché la richiesta parla di scadenze o ritardi.");
         }
-        if (lower.matches("(?s).*(setup|cambi|attrezzaggi).*")) {
+        if (fewSetups) {
             setup = 7;
             preferences.add("Ridurre i cambi di setup");
             notes.add("“Setup” è salito a 7 perché la richiesta chiede pochi cambi.");
@@ -174,13 +259,23 @@ public class InterpretService {
         if (!resources.isEmpty()) {
             for (Unavailability u : unavailabilities.findOverlapping(resources, horizonStart.toInstant(), horizonEnd.toInstant())) {
                 hard.add(u.getResource().getName() + ": " + PlanningContextFactory.reasonLabel(u).toLowerCase(Locale.ITALIAN)
-                        + " " + u.getStartsAt().atZone(ZONE).format(DAY) + ", " + u.getStartsAt().atZone(ZONE).format(TIME)
-                        + " – " + u.getEndsAt().atZone(ZONE).format(TIME));
+                        + " " + span(u.getStartsAt(), u.getEndsAt()));
             }
+        }
+
+        if (llmOutcome != null) {                        // con l'LLM acceso si dice sempre chi ha letto la richiesta
+            preferences.add(reading != null
+                    ? "Richiesta letta dall'LLM locale (" + llm.model() + "); vincoli e scadenze dal database."
+                    : "LLM locale non disponibile: richiesta letta con le regole.");
         }
 
         return new InterpretResponse(horizonStart, horizonEnd, selected.stream().map(WorkOrder::getCode).toList(), hard,
                 preferences, new Weights(punctuality, overtime, setup), notes, missing);
+    }
+
+    /** Un periodo dell'LLM si usa se ha inizio e fine, non è nel passato, non è rovesciato e dura al massimo due mesi. */
+    static boolean sensible(LocalDate from, LocalDate to, LocalDate today) {
+        return from != null && to != null && !from.isBefore(today) && !to.isBefore(from) && !to.isAfter(from.plusMonths(2));
     }
 
     /** Il periodo della richiesta: inizio, fine e, se letto dal testo, la spiegazione per il pianificatore. */
@@ -236,6 +331,16 @@ public class InterpretService {
                 to = plusWorkingDays(from, 4);
             }
         }
+        return fromDates(from, to, fromText ? "Periodo letto dalla richiesta: da " : "Nessun periodo nella richiesta: propongo da ",
+                now);
+    }
+
+    /**
+     * Dal giorno di inizio e di fine al periodo: si salta il fine settimana, se l'inizio è oggi si parte da adesso (al
+     * quarto d'ora successivo) e dopo le 17 dal giorno lavorativo dopo. Lo usano le regole e l'LLM.
+     */
+    static Period fromDates(LocalDate from, LocalDate to, String explanationPrefix, LocalDateTime now) {
+        LocalDate today = now.toLocalDate();
         if (from.getDayOfWeek() == DayOfWeek.SATURDAY || from.getDayOfWeek() == DayOfWeek.SUNDAY) {
             from = nextWorkingDay(from);
         }
@@ -254,7 +359,7 @@ public class InterpretService {
             to = from;
         }
         LocalDateTime end = to.atTime(DAY_END);
-        String explanation = (fromText ? "Periodo letto dalla richiesta: da " : "Nessun periodo nella richiesta: propongo da ")
+        String explanation = explanationPrefix
                 + (start.toLocalDate().equals(today) ? "oggi alle " + start.toLocalTime().format(TIME)
                 : start.toLocalDate().format(WHEN_TEXT)) + " a " + to.format(WHEN_TEXT) + ".";
         return new Period(start, end, explanation);
@@ -363,5 +468,13 @@ public class InterpretService {
 
     private static int scaled(Double weight, int fallback) {
         return weight == null ? fallback : (int) Math.max(0, Math.min(10, Math.round(weight * 10)));
+    }
+
+    /** Intervallo di un fermo, es. "mar 15 dic, 8:00 – 17:00" o, su più giorni, "gio 10 dic, 17:41 – ven 18 dic, 17:00". */
+    static String span(Instant from, Instant to) {
+        ZonedDateTime a = from.atZone(ZONE);
+        ZonedDateTime b = to.atZone(ZONE);
+        String end = a.toLocalDate().equals(b.toLocalDate()) ? b.format(TIME) : b.format(DAY) + ", " + b.format(TIME);
+        return a.format(DAY) + ", " + a.format(TIME) + " – " + end;
     }
 }

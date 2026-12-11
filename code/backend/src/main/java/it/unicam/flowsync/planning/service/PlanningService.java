@@ -187,9 +187,18 @@ public class PlanningService {
                 r.getWorkOrders().stream().map(WorkOrder::getCode).sorted().toList(),
                 PlanAssembler.odt(r.getHorizonStart()), PlanAssembler.odt(r.getHorizonEnd()), r.getObjectiveWeights(),
                 recommended, r.getElapsedMs() == null ? null : r.getElapsedMs() / 1000.0, plans,
-                r.getBaselines() == null ? List.of() : r.getBaselines(),
+                baselinesWithKpis(r),
                 r.getRescheduleOf() == null ? null : PlanAssembler.planId(r.getRescheduleOf().getId()),
                 r.getTriggerEvent(), r.getErrorMessage());
+    }
+
+    /**
+     * Le baseline che hanno un piano. Una regola che non lo trova (per esempio EDD dopo un guasto) resta salvata con
+     * {@code kpis} nullo ma non si restituisce: il contratto A.4 e il frontend si aspettano sempre i KPI.
+     */
+    static List<Map<String, Object>> baselinesWithKpis(PlanningRequest r) {
+        return r.getBaselines() == null ? List.of()
+                : r.getBaselines().stream().filter(b -> b.get("kpis") != null).toList();
     }
 
     private static String label(List<WorkOrder> selected) {

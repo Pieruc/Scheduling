@@ -187,3 +187,94 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
 
 *Tesi:* nessun capitolo cita i due campi; `later/05b_functionalities` (tabella delle pagine) parla ancora di
 "fallback chain" per la pagina del modello: è di Mattia.
+
+## 10 dicembre 2026: prova di approvazione e ripianificazione sullo scenario della demo
+
+*(senza commit)*
+- Provato per la prima volta via API, sullo scenario V106, il percorso richiesta → tre piani → approvazione →
+  guasto segnalato dall'operatore → ripianificazione → approvazione del nuovo piano (`scripts/demo_e2e.py` nella radice
+  della repo). Funziona: il piano di partenza passa a `SUPERSEDED`, il nuovo è `APPROVED`, l'avviso si chiude, il
+  Gantt nuovo non ha barre sulla risorsa ferma. Su fallimento il fermo si cancella e l'avviso torna aperto.
+- **Baseline senza piano non più restituite.** Dopo un guasto EDD può non trovare un piano e arrivava con
+  `kpis: null`, mentre contratto e frontend si aspettano sempre i KPI (la tabella di confronto sarebbe andata in errore: visto leggendo il codice, non provato nel browser).
+  `PlanningService.baselinesWithKpis` le filtra in uscita; nel database restano. Contratto A.4 aggiornato.
+- **Interpretazione senza codici.** Se il testo non nomina commesse si propongono tutte quelle aperte, come prima,
+  ma ora lo dice una riga in `preferences`: prima sembrava che la richiesta ereditasse le commesse della precedente.
+- **Fermi su più giorni** nei vincoli dell'interpretazione: il testo riporta il giorno di fine
+  (`InterpretService.span`); prima si leggeva «gio 10 dic, 17:41 – 17:00».
+- Test nuovi: `InterpretSpanTest` (2), `BaselinesWithKpisTest` (2), un caso in `PlanningApiTest`.
+- `scripts/demo.sh` nella radice: avvia OrbStack, MySQL (`docker start`, mai `down -v`), servizio AI, backend e frontend se
+  non rispondono; controlla login e modello caricato; dice se il DB va ricreato (lunedì di V106 rispetto a oggi) e
+  se contiene fermi o approvazioni delle prove.
+
+*Tesi:* `later/06_implementation` (ripianificazione provata da capo a fondo; baseline senza piano).
+
+## 10 dicembre 2026: durate stimate da M1 (FR-28) e circuit breaker (contratto B.4)
+
+*(senza commit)*
+- **FR-28.** La ProblemSpec porta `activities[].features.activity_type` (il nome dell'attività), che M1 usa per
+  stimare (provato sul servizio vero: `/validate` e `/optimize` la accettano). Il backend legge
+  `context_adjustments`: le stime `M1_ESTIMATE` sul modo scelto vanno in `assignment.estimate_p10_min` e
+  `estimate_p90_min` (colonne già in V4, nessuna migrazione) e il Gantt le restituisce in `bars[].estimate.low` e
+  `.high`; le versioni MODIFY le conservano (`PlanAssembler.estimatesOf`). La quantità (`features.quantity`) non c'è:
+  servirebbe una colonna nuova (V12) e un campo nel contratto A.3, in attesa di decisione. Il modello M1 pubblicato
+  non è su questo computer: provato solo con il server finto di `PlanningApiTest`, che ora risponde come M1 (60 min,
+  intervallo 45–80) dove la durata manca. Aperto: si salva la stima del solo modo scelto; per gli altri modi senza
+  durata le `durations` del Gantt e il controllo di MODIFY usano ancora la durata della barra o la media.
+- **Circuit breaker** (Resilience4j 2.3.0, solo `resilience4j-circuitbreaker`): apre al 50% di errori sulle ultime 20
+  chiamate a `/optimize`, riprova dopo 30 s con una chiamata di prova; da aperto la richiesta fallisce subito con
+  `AI_UNAVAILABLE`. I 4xx non contano. Nuovo tentativo dopo 500 ms **solo su 503 e timeout**, come da contratto
+  (prima su tutti i 5xx e sugli errori di rete, senza attesa). Proprietà nuove: `flowsync.ai.retry-backoff`,
+  `breaker-window`, `breaker-wait`.
+- Test nuovi: `AiClientTest` (5: 503 riprovato, 500 no, 4xx non apre il circuito, circuito aperto e richiuso,
+  riconoscimento dei timeout), `EstimatesOfTest` (2), controlli sulle stime in `PlanningApiTest`.
+
+*Tesi:* `later/06_implementation` (client del servizio AI con circuit breaker; durate stimate nel Gantt),
+`later/03_requirements` (FR-28: parziale, manca la quantità).
+
+## 10 dicembre 2026: LLM locale per leggere la richiesta (A.4), spento di default
+
+*(senza commit)*
+- `POST /plan-requests/interpret` può far leggere il testo a un **LLM locale** con API compatibile OpenAI (LM Studio
+  o Ollama, per esempio Gemma 3 4B): `planning/llm/LlmReader`, proprietà `flowsync.llm.*` (`enabled`, `base-url`,
+  `model`, `timeout`, `max-tokens`; variabili `LLM_ENABLED`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT`). **Spento di
+  default**: senza `LLM_ENABLED=true` non si crea nemmeno il client e la demo resta quella a regole.
+- L'LLM estrae solo l'intenzione: commesse, periodo, tre preferenze (straordinari, puntualità, setup). Il prompt gli
+  dà un calendario già calcolato (28 giorni, «questa» e «prossima settimana») e l'elenco delle commesse; la risposta
+  è vincolata a uno schema JSON (`response_format: json_schema`, temperatura 0). Vincoli, scadenze, fermi e dati
+  mancanti restano calcolati dal backend sul database.
+- Controlli campo per campo: i codici che non esistono si scartano (e lo si dice in `preferences`); un periodo nel
+  passato, rovesciato o più lungo di due mesi si scarta e vale quello delle regole; se l'LLM non risponde entro il
+  timeout (20 s) o la risposta non si legge, vale tutta la lettura a regole. Con l'LLM acceso `preferences` dice
+  sempre chi ha letto la richiesta. Il formato della risposta (A.4) non cambia: niente da cambiare nel frontend.
+- La chiamata all'LLM sta fuori dalla transazione del database (`TransactionTemplate` in sola lettura dopo la
+  chiamata). `InterpretService.fromDates` è estratto da `period` e lo usano regole e LLM.
+- Test nuovi: `LlmInterpretApiTest` (4, con un LLM finto: lettura usata e codice inventato scartato, periodo nel
+  passato, risposta illeggibile, LLM lento), `LlmReaderTest` (4), `InterpretLlmPeriodTest` (1). `mvn test`: 114 verdi.
+  Provato poi con **Gemma 4 12B** (`gemma-4-12b-it`) su un altro PC via LM Link di LM Studio: legge bene «tutte
+  tranne C-104 e C-110 da martedì a giovedì della settimana prossima» (33 s) e «entro venerdì 18, urgenti» (42 s).
+  Gemma 4 ragiona prima di rispondere e il ragionamento non si spegne da API: attesa portata a 180 s (con 6 richieste
+  insieme si arriva a 95 s; con 60 s due su sei ricadevano sulle regole) e token a 2000
+  (con 400 la risposta restava vuota). Un periodo con solo la fine parte da oggi, con solo l'inizio dura cinque
+  giorni lavorativi, come nelle regole. `mvn test`: 115 verdi.
+
+*Tesi:* `later/06_implementation` (interpretazione con LLM locale e ricaduta sulle regole), `05_architecture`
+(l'LLM sostituisce le regole senza cambiare il contratto).
+
+## 10 dicembre 2026: database vuoto (profilo `vuoto`) e commesse descritte all'LLM
+
+*(senza commit)*
+- Profilo Spring **`vuoto`**, sempre con `dev` (`-Dspring-boot.run.profiles=dev,vuoto`, oppure `./scripts/demo.sh --vuoto`):
+  Flyway applica le migrazioni e `db/seed-vuoto/V100__utenti_e_profili.sql` (utenti di prova, profili FACTORY, PA e
+  PROJECT, versione attiva di M2) invece del seed dell'officina. Risorse e commesse si caricano via API. I due seed
+  non si mescolano: per passare dall'uno all'altro si ricrea il database (`scripts/demo.sh` controlla e lo dice).
+- L'LLM dell'interpretazione riceve per ogni commessa anche descrizione e cliente, così capisce «tranne la libreria
+  dello Studio Ferri» (provato con Gemma 4 12B).
+- **M1 registrato come attivo** (contratto C): seed `V107__m1_context_attivo.sql` (officina) e
+  `seed-vuoto/V101__m1_context_attivo.sql` (database vuoto). Prima in `model_version` c'era solo M2: M1 lavorava
+  (stime nel Gantt) ma `GET /models/active` dava `context: null` e la pagina «Modello AI» non lo mostrava. Metriche
+  da `dati/modelli/m1-context/meta.json` (validazione FACTORY: copertura dell'intervallo 0,8578, errore mediano
+  relativo 0,4416, 816 stime); MAPE e tempo di inferenza non ci sono e non si inventano. Fuori dallo sviluppo la riga
+  la deve scrivere la pubblicazione di M1, come fa quella di M2 (`model_version.sql`): da dire a Leonardo.
+
+*Tesi:* `later/06_implementation` (dominio diverso caricato senza toccare il codice).
