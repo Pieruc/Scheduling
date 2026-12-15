@@ -20,6 +20,10 @@ dati/*
 !dati/modelli/
 dati/modelli/*
 !dati/modelli/m1-context/
+#eccezione (decisione P9): la policy M2 pubblicata che il servizio carica, per la demo del 18/12
+!dati/modelli/pubblicati/
+dati/modelli/pubblicati/*
+!dati/modelli/pubblicati/m2-lgbm-1.0.0/
 
 #frontend: i file di configurazione che iniziano con "." vanno tracciati
 !code/frontend/**/.gitignore

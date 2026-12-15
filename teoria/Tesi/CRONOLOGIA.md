@@ -236,3 +236,7 @@ profili e modello M2) e `scripts/impianto_llm.py`: un impianto descritto a parol
 a fondo: richiesta letta dall'LLM (anche «tranne la libreria dello Studio Ferri»), durate mancanti stimate da M1,
 piani costruiti dalla policy M2, nessun ritardo.
 *Tesi:* `later/06_implementation`, `05_architecture` (genericità del modello).
+
+**15 dicembre (AI).** La policy M2 pubblicata (`dati/modelli/pubblicati/m2-lgbm-1.0.0`) entra in git come il modello
+M1 (decisione P9): chi clona la repo avvia il servizio con la policy, non solo con le regole.
+*Tesi:* `later/10_developer_guide` (dove sono i modelli per avviare il servizio).

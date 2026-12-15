@@ -1,0 +1,3 @@
+-- Registrazione della policy M2 nel database del backend (contratto C).
+-- Da eseguire sul database di FlowSync, per esempio con il client mysql del container.
+INSERT INTO model_version (model_name, version, artifact_uri, dataset_version, spec_version, metrics, status, activated_at) VALUES ('M2_POLICY', 'm2-lgbm-1.0.0', 'modelli/pubblicati/m2-lgbm-1.0.0', 'v1', '1.0', '{"gap_vs_cp_sat": 0.436696, "win_rate_vs_atc": 0.8776, "win_rate_vs_edd": 0.9388, "avg_inference_ms": 14.05102, "gap_vs_best_rule": -0.114341, "win_rate_vs_best_rule": 0.7551, "gap_vs_atc": -0.27324, "gap_vs_edd": -0.389124, "evaluation_split": "test", "evaluation_instances": 49}', 'CANDIDATE', NULL);

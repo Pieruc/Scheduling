@@ -1,0 +1,173 @@
+{
+  "format": "1.0",
+  "kind": "m2-lgbm-ranker",
+  "features": [
+    "duration",
+    "start_delay",
+    "end_rel",
+    "setup",
+    "fastest_mode",
+    "n_modes",
+    "work_after",
+    "job_left",
+    "n_successors",
+    "has_due",
+    "slack",
+    "tardy_now",
+    "job_weight",
+    "atc_rel",
+    "due_rank",
+    "end_rank",
+    "resource_load",
+    "w_makespan",
+    "w_tardiness",
+    "w_setup",
+    "progress",
+    "n_candidates",
+    "time_rel"
+  ],
+  "created": "2026-12-07T15:04:03+00:00",
+  "lightgbm": "4.7.0",
+  "best_iteration": 170,
+  "model_sha256": "9a0294d65f17203352af2109b5054e1b8b454c1fe0c1a7603e6b6697ab773451",
+  "dataset_version": "v1",
+  "dataset_dir": "../../dati/datasets/v1",
+  "dataset_sha256": {
+    "train": "7670474b43dd38414727d572479569133dcca2249b11d71fd1d1f4989754a9f9",
+    "val": "b6a00eaf344aa201e77c11eb58fe0ec7e83ed3715495428c5f390ee319098480"
+  },
+  "params": {
+    "objective": "lambdarank",
+    "metric": "ndcg",
+    "ndcg_eval_at": [
+      1
+    ],
+    "learning_rate": 0.05,
+    "num_leaves": 31,
+    "min_data_in_leaf": 20,
+    "feature_fraction": 0.9,
+    "bagging_fraction": 1.0,
+    "lambda_l2": 1.0,
+    "seed": 0,
+    "deterministic": true,
+    "force_row_wise": true,
+    "num_threads": 0,
+    "verbosity": -1
+  },
+  "rounds": 2000,
+  "patience": 100,
+  "val": {
+    "top1": 0.5202,
+    "groups": 3472
+  },
+  "importance": [
+    [
+      "start_delay",
+      0.3226
+    ],
+    [
+      "fastest_mode",
+      0.144
+    ],
+    [
+      "slack",
+      0.0666
+    ],
+    [
+      "progress",
+      0.0617
+    ],
+    [
+      "work_after",
+      0.0542
+    ],
+    [
+      "end_rank",
+      0.0509
+    ],
+    [
+      "n_candidates",
+      0.0505
+    ],
+    [
+      "atc_rel",
+      0.0465
+    ],
+    [
+      "n_modes",
+      0.0335
+    ],
+    [
+      "duration",
+      0.0312
+    ],
+    [
+      "resource_load",
+      0.0273
+    ],
+    [
+      "w_setup",
+      0.0142
+    ],
+    [
+      "end_rel",
+      0.0138
+    ],
+    [
+      "due_rank",
+      0.0133
+    ],
+    [
+      "job_weight",
+      0.0127
+    ],
+    [
+      "job_left",
+      0.0127
+    ],
+    [
+      "time_rel",
+      0.0114
+    ],
+    [
+      "tardy_now",
+      0.0106
+    ],
+    [
+      "w_makespan",
+      0.0098
+    ],
+    [
+      "w_tardiness",
+      0.0056
+    ],
+    [
+      "setup",
+      0.0045
+    ],
+    [
+      "n_successors",
+      0.0023
+    ],
+    [
+      "has_due",
+      0.0
+    ]
+  ],
+  "version": "m2-lgbm-1.0.0",
+  "loader": "m2.serving:load_policy",
+  "source_model": "modelli/m2-lgbm/sweep/lr0.05-nl31-md20",
+  "published_at": "2026-12-07T15:15:55+00:00",
+  "evaluation": {
+    "gap_vs_cp_sat": 0.436696,
+    "win_rate_vs_atc": 0.8776,
+    "win_rate_vs_edd": 0.9388,
+    "avg_inference_ms": 14.05102,
+    "gap_vs_best_rule": -0.114341,
+    "win_rate_vs_best_rule": 0.7551,
+    "gap_vs_atc": -0.27324,
+    "gap_vs_edd": -0.389124,
+    "evaluation_split": "test",
+    "evaluation_instances": 49
+  }
+}

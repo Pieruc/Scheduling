@@ -1,0 +1,24 @@
+{
+  "version": "m2-lgbm-1.0.0",
+  "component": "POLICY",
+  "artifact_uri": "modelli/pubblicati/m2-lgbm-1.0.0",
+  "artifact_sha256": "9a0294d65f17203352af2109b5054e1b8b454c1fe0c1a7603e6b6697ab773451",
+  "dataset_version": "v1",
+  "spec_versions_supported": [
+    "1.0"
+  ],
+  "metrics": {
+    "gap_vs_cp_sat": 0.436696,
+    "win_rate_vs_atc": 0.8776,
+    "win_rate_vs_edd": 0.9388,
+    "avg_inference_ms": 14.05102,
+    "gap_vs_best_rule": -0.114341,
+    "win_rate_vs_best_rule": 0.7551,
+    "gap_vs_atc": -0.27324,
+    "gap_vs_edd": -0.389124,
+    "evaluation_split": "test",
+    "evaluation_instances": 49
+  },
+  "status": "CANDIDATE",
+  "published_at": "2026-12-07T15:15:55+00:00"
+}

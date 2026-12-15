@@ -379,6 +379,12 @@ con M1 senza rigenerare i dati. Il resto di `dati/` resta fuori. Ogni versione i
 storia della repo per sempre: le versioni successive vanno nello storage dei modelli previsto
 dall'architettura (o in una release di GitHub), e questa eccezione va rivista dopo la demo.
 
+**P9 – Anche la policy M2 pubblicata è in git, per la demo** (15 dicembre 2026). Come X13 per M1:
+`dati/modelli/pubblicati/m2-lgbm-1.0.0/` (604 KB: `model.txt`, `meta.json` e il record del contratto C)
+è versionata. Senza, chi clona la repo avvia il servizio senza policy: risponde in `FALLBACK` con ATC o
+EDD e i piani della demo non sono firmati `POLICY`. Le altre versioni, lo sweep e i dataset restano
+fuori; anche questa eccezione va rivista dopo la demo, insieme a X13.
+
 ## 10. Valutazione della policy M2
 
 **V1 – Si misura il piano, non la mossa** (7 dicembre 2026). Una policy si valuta facendola giocare
