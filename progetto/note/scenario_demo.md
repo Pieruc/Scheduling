@@ -280,6 +280,8 @@ cd code/backend && docker compose down -v
 Al successivo `mvn spring-boot:run -Pdev` Flyway riparte da zero e applica tutti i seed. Attenzione: `down -v`
 **cancella tutti i dati** del DB di sviluppo, comprese le richieste e i piani di prova.
 
+Dal 16 dicembre lo fa `./scripts/demo.sh` a ogni avvio (con `--tieni-db` no): non serve più ricrearlo a mano.
+
 ## Passo 9. Documentare
 
 - `code/backend/CHANGELOG.md`: cosa, quando, impatto sulla tesi.

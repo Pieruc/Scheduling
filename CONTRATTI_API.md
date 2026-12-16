@@ -3,7 +3,8 @@
 Documento di riferimento per le interfacce tra i blocchi dell'architettura
 (vedi `Spiegazione_architettura_VPP.txt`). Versione contratti: **v1.2 (bozza, 07/12/2026)**: la parte A include le richieste del frontend;
 v1.2 descrive le risposte di `/optimize` con la policy M2 caricata (B.2) e la sua pubblicazione (C), e toglie
-CP-SAT e la soglia di confidenza da `/models/status` (A.7, 09/12/2026).
+CP-SAT e la soglia di confidenza da `/models/status` (A.7, 09/12/2026). **v1.3 (16/12/2026)**: piano
+economico = meno euro, piano rapido = finisce prima (A.4, B.1, B.2).
 
 ```
  Frontend (React)   ──[A: REST pubblica /api/v1, JWT]──> Backend (Spring Boot)
@@ -218,7 +219,9 @@ nuove li sceglie il frontend (`C105-A1`, ...): sono univoci nella commessa.
 
 **Ogni richiesta produce 3 piani alternativi** con pesi diversi degli obiettivi:
 `ECONOMIC` (più lento, costo minimo, niente straordinari), `BALANCED` (compromesso, scelto con
-i pesi del pianificatore) e `FAST` (finisce prima, costa di più). Ogni richiesta è anche
+i pesi del pianificatore) e `FAST` (finisce prima, costa di più). *(v1.3)* `ECONOMIC` è il piano
+che costa meno in euro e `FAST` quello che finisce prima, ciascuno senza guardare il resto; `BALANCED` non
+cambia. Le etichette "più lento" e "costa di più" non valgono più sempre. Ogni richiesta è anche
 **confrontata con le regole ATC ed EDD** calcolate sugli stessi dati.
 
 La generazione è **asincrona**: la richiesta risponde subito 202 e il frontend interroga
@@ -515,6 +518,21 @@ Documento autosufficiente e indipendente dal dominio: l'AI non conosce il DB.
 piani: con `null` decide il servizio (policy, o metodo di riserva). I tre piani di A.4 sono tre
 chiamate a `/optimize` con `objective_weights` diversi (punto aperto 5).
 
+*(v1.3, 16/12/2026; il backend la usa con `AI_COST_OBJECTIVE=true`, il default: `false` solo con un servizio
+AI precedente, che rifiuterebbe `cost_per_hour`)* Costo in euro come voce dell'obiettivo:
+
+- `resources[].cost_per_hour`: numero facoltativo, euro per ora di lavorazione. Il backend lo manda solo nelle
+  spec che contengono la voce `cost`, e solo per le risorse che hanno un costo impostato: le altre costano 0.
+- `objective_weights.cost`: peso del costo in euro. Il costo di un piano si calcola come nella scheda del
+  frontend (`PlanKpis` del backend): somma su tutte le assegnazioni di `(end_min - start_min) × cost_per_hour / 60`
+  di ogni risorsa del modo (il backend ne ha una per assegnazione). I setup non contano (le assegnazioni non li
+  includono); le attività congelate (`fixed_assignments`) costano uguale in ogni piano. Il servizio lo restituisce
+  in `kpis.total_cost` (B.2).
+- Pesi dei tre piani: `ECONOMIC` = `{"cost": 1.0}`, `FAST` = `{"makespan": 1.0}`, `BALANCED` invariato
+  (`makespan` 2, `weighted_tardiness` = puntualità, `setup` = setup, normalizzati a somma 1).
+- A parità della voce scelta (piani che costano uguale, o finiscono insieme) vince il piano con meno ritardo
+  pesato.
+
 Regole di validazione (`API & Validation`, errore 422 con `code`):
 
 | Code | Regola |
@@ -548,7 +566,8 @@ Regole di validazione (`API & Validation`, errore 422 con `code`):
   ],
 
   "kpis": { "makespan_min": 2310, "weighted_tardiness": 120.5, "late_jobs": 1,
-            "total_setup_min": 95, "avg_utilization": 0.78 },
+            "total_setup_min": 95, "avg_utilization": 0.78,
+            "total_cost": 4163.17 },                    // v1.3: euro, come estimatedCost del backend
 
   "warnings": [],
   "timing_ms": { "validation": 8, "context": 35, "policy": 377, "total": 420 }

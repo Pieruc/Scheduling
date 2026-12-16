@@ -39,8 +39,8 @@ login si può lasciare tutto vuoto per entrare come pianificatore.
 ### Il modo più rapido: `./scripts/avvia.sh` e `./scripts/ferma.sh`
 
 ```bash
-./scripts/avvia.sh                    # database vuoto (solo utenti) + LLM; apre il browser
-./scripts/avvia.sh officina           # l'officina della demo, con LLM
+./scripts/avvia.sh                    # database vuoto (solo utenti) + LLM; apre il browser; il database resta
+./scripts/avvia.sh officina           # l'officina della demo, con LLM; ricrea il database a ogni avvio
 ./scripts/avvia.sh --senza-llm        # senza LLM (si combina con officina)
 ./scripts/ferma.sh                    # spegne tutto, i dati restano
 ./scripts/ferma.sh --pulisci          # spegne e cancella il database (chiede conferma)
@@ -52,20 +52,24 @@ di M2 e server di LM Studio su questo Mac (il modello caricato sul PC resta).
 ### Il modo rapido: `./scripts/demo.sh`
 
 ```bash
-./scripts/demo.sh                  # avvia quello che non risponde e controlla tutto (richiesta letta con le regole)
+./scripts/demo.sh                  # ricrea il database, avvia quello che non risponde e controlla tutto (regole)
 ./scripts/demo.sh --llm            # tutto, più l'LLM locale che legge la richiesta (LM Studio, anche via LM Link)
-./scripts/demo.sh --check [--llm]  # controlla soltanto
+./scripts/demo.sh --llm --tieni-db # come sopra ma senza ricreare il database (un servizio caduto durante la demo)
+./scripts/demo.sh --check [--llm]  # controlla soltanto: non avvia e non cancella niente
 LLM_MODEL=qwen3.8-27b ./scripts/demo.sh --llm   # un altro modello offerto da LM Studio (default gemma-4-12b-it)
 ```
 
 Con `--llm` lo script controlla LM Link, avvia il server di LM Studio se è spento (`lms server start`), verifica che
 il modello ci sia e avvia il backend con `LLM_ENABLED=true`. Passando da `./scripts/demo.sh` a `./scripts/demo.sh --llm` (o al
-contrario) riavvia il backend nella modalità giusta, se l'aveva avviato lui; se l'hai avviato tu a mano, avvisa e non
-lo tocca. Il modello va caricato in LM Studio prima (sul PC, se si usa LM Link).
+contrario) con `--tieni-db` riavvia il backend nella modalità giusta, se l'aveva avviato lui; se l'hai avviato tu a mano,
+avvisa e non lo tocca. Il modello va caricato in LM Studio prima (sul PC, se si usa LM Link).
 
-Avvia OrbStack e MySQL se servono, poi il servizio AI con M1 e M2, il backend e il frontend, e aspetta che
-rispondano. Controlla che il login funzioni e che `/health` carichi `m1-context-2.0.0` e `m2-lgbm-1.0.0`. Dice
-anche se il database va ricreato per la demo. Alla fine: «Tutto pronto: http://localhost:5173». I log dei servizi
+**Ogni avvio ricrea il database da capo** (dal 16 dicembre): ferma il backend acceso, cancella container e volume di
+MySQL (`docker compose down -v`) e lo riavvia vuoto; il backend riapplica migrazioni e seed. Così lo scenario della
+demo cade sempre nella «prossima settimana» e non restano piani approvati, fermi o richieste delle prove. Con
+`--tieni-db` il database non si tocca: serve solo per riavviare un servizio caduto senza perdere quello che si è fatto.
+Poi avvia OrbStack se serve, il servizio AI con M1 e M2, il backend e il frontend, e aspetta che rispondano.
+Controlla che il login funzioni e che `/health` carichi `m1-context-2.0.0` e `m2-lgbm-1.0.0`. Alla fine: «Tutto pronto: http://localhost:5173». I log dei servizi
 avviati da qui sono in `$TMPDIR/flowsync-demo/`, e i servizi restano accesi dopo la fine dello script.
 
 ### A mano, un terminale per servizio
@@ -120,6 +124,12 @@ Il processo `mvn` che aveva avviato il backend si chiude da solo quando il backe
 
 Cancella **tutti** i dati di sviluppo (commesse create, richieste, piani, fermi, utenti registrati). Al riavvio si
 ricrea dai seed: utenti di prova, officina, commesse C-101…C-110, scenario della demo.
+
+```bash
+./scripts/demo.sh            # ferma il backend, cancella container e volume, riavvia: Flyway riapplica tutto
+```
+
+A mano, senza lo script:
 
 ```bash
 kill $(lsof -tiTCP:8080 -sTCP:LISTEN)     # 1. ferma il backend
@@ -187,8 +197,7 @@ Database senza l'officina della demo (solo utenti di prova, profili di dominio e
 descritto a parole, letto dall'LLM e caricato via API:
 
 ```bash
-kill $(lsof -tiTCP:8080 -sTCP:LISTEN); (cd code/backend && docker compose down -v)   # cancella tutti i dati
-./scripts/demo.sh --vuoto --llm                                    # profili Spring dev,vuoto: seed db/seed-vuoto
+./scripts/demo.sh --vuoto --llm                                    # ricrea il database: profili dev,vuoto, seed db/seed-vuoto
 ./scripts/impianto_llm.py progetto/note/impianto_mobilificio.md    # Gemma legge, lo script controlla e carica
 ./scripts/impianto_llm.py --da-json dati/impianti/impianto_mobilificio.json   # ricarica senza LLM (dopo una pulizia)
 ```
@@ -204,8 +213,8 @@ richiesta «Pianifica la settimana prossima tutte le commesse del mobilificio, t
 che può aspettare. Il tavolo e il bancone sono urgenti» letta da Gemma in 24 s (M-301, M-302, M-303, M-305;
 puntualità 9) e tre piani senza ritardi; M1 ha stimato le due verniciature (138 e 119 minuti).
 
-Per tornare all'officina della demo si ricrea il database e si lancia `./scripts/demo.sh` senza `--vuoto`: lo script si
-accorge se il database è dell'altro tipo e dice cosa fare.
+Per tornare all'officina della demo basta `./scripts/demo.sh` senza `--vuoto`, che ricrea il database. Con `--tieni-db` lo
+script si accorge se il database è dell'altro tipo e dice cosa fare.
 
 ## LLM locale per leggere la richiesta (facoltativo)
 
@@ -265,4 +274,4 @@ né «per tre giorni».
 | `/health` senza `context` | servizio AI avviato senza `FLOWSYNC_CONTEXT_MODEL` | riavvialo come al punto 1 |
 | La richiesta finisce in FAILED «servizio AI non raggiungibile» | servizio AI spento | avvialo; dopo molti errori il circuit breaker aspetta 30 s |
 | La porta 3306 è occupata | un altro MySQL sul Mac | `DB_PORT=3307` in `code/backend/.env` |
-| Piani tutti firmati ATC | dati delle prove nel database (fermi, approvazioni) | `./scripts/demo.sh --check` li segnala; pulisci il database |
+| Piani tutti firmati ATC | dati delle prove nel database (fermi, approvazioni) | `./scripts/demo.sh --check` li segnala; `./scripts/demo.sh` ricrea il database |

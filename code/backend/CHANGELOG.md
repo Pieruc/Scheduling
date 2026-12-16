@@ -281,7 +281,7 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
 
 ## 16 dicembre 2026: richieste anche in inglese
 
-*(senza commit)*
+**Commit `6c0c5be`**
 - `POST /plan-requests/interpret` legge la richiesta in **italiano o in inglese**, con le regole e con l'LLM.
 - Regole: `InterpretService.fromEnglish` riscrive le espressioni di tempo inglesi nelle forme italiane che il parser
   già riconosce («from tuesday to next friday» → «da martedì a venerdì prossimo», «by december 18th» → «entro 18
@@ -301,7 +301,7 @@ della richiesta è elencato.
 
 ## 16 dicembre 2026: piano economico = meno euro, piano rapido = finisce prima
 
-*(senza commit)*
+**Commit `4a8b866`** (servizio AI: `f44116c`; frontend: `c342201`)
 - Prima il piano ECONOMIC privilegiava i pochi setup e non i soldi: nella demo era il più caro dei tre (4.328 € contro
   4.304 e 4.260), perché il costo in euro era solo un KPI calcolato dopo e il servizio AI non conosceva i costi orari.
 - Nuova impostazione `flowsync.ai.cost-objective` (`AI_COST_OBJECTIVE`, default `false`). Accesa:

@@ -47,8 +47,11 @@ l'aggiornamento della tesi dello stesso giorno.
 - [ ] **Impianto caricato dall'LLM** (10 dicembre, non committato): database vuoto (profilo `vuoto`), mobilificio
   descritto a parole e letto da Gemma 4 12B con `scripts/impianto_llm.py`, poi pianificato con LLM, M1 e M2. Mostra che il
   modello è generico (cambia l'impianto, non il codice). Capitoli: `later/06_implementation`, `05_architecture`.
-- [ ] **Richieste in italiano e in inglese** (16 dicembre, non committato): regole e LLM leggono le due lingue,
+- [ ] **Richieste in italiano e in inglese** (16 dicembre, commit `6c0c5be`): regole e LLM leggono le due lingue,
   risposte in italiano. Capitolo: `later/06_implementation`.
+- [ ] **Piano economico = meno euro, rapido = finisce prima** (16 dicembre, commit `f44116c`, `4a8b866`, `c342201`, contratto B v1.3,
+  decisione P9): backend, servizio AI (voce `cost`, regola della macchina meno cara) e etichette del frontend.
+  Capitoli: `later/05_architecture`, `later/06_implementation` (il costo in euro entra nell'obiettivo).
 - [ ] **Decisione presa a M1** (18 dicembre, con la demo): in `03_gantt` c'è l'esito della valutazione, non la
   decisione presa con il relatore.
 
@@ -243,8 +246,16 @@ piani costruiti dalla policy M2, nessun ritardo.
 M1 (decisione P9): chi clona la repo avvia il servizio con la policy, non solo con le regole.
 *Tesi:* `later/10_developer_guide` (dove sono i modelli per avviare il servizio).
 
-**16 dicembre (backend, non committato).** La richiesta di pianificazione si può scrivere in italiano o in inglese:
+**16 dicembre (backend, commit `6c0c5be`).** La richiesta di pianificazione si può scrivere in italiano o in inglese:
 le regole riscrivono le espressioni di tempo inglesi in quelle italiane (`InterpretService.fromEnglish`), le parole
 chiave dei pesi ci sono nelle due lingue, il prompt dell'LLM accetta le due lingue con un calendario bilingue. Le
 risposte restano in italiano. Test: 121 (`CHANGELOG` del backend).
 *Tesi:* `later/06_implementation`.
+
+**16 dicembre (AI, backend, frontend e contratto B; commit `f44116c`, `4a8b866`, `c342201`).** Il piano «Economico» era il più caro dei tre nella demo: i
+suoi pesi premiavano i pochi setup e il costo in euro era solo un KPI. Decisione: ECONOMIC = il piano che costa meno
+in euro, FAST = quello che finisce prima, BALANCED invariato. Fatto lo stesso giorno da Alessio anche nelle parti
+di Leonardo (servizio AI: `cost_per_hour`, `Kpis.total_cost`, voce `cost`, regola `make_cheapest`, decisione P9) e
+di Mattia (etichette «Cheapest» / «Fastest»), con il loro avviso. Nella demo: Economical 4.163 € (prima 4.328 €),
+Balanced e Fast invariati. Contratto B v1.3 in `CONTRATTI_API.md`.
+*Tesi:* `later/05_architecture`, `later/06_implementation`.
