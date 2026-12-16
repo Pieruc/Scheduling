@@ -5,31 +5,30 @@ import { StatusTag } from '@/components/StatusTag'
 import { formatShortDate } from '@/lib/format'
 import { useModelVersions } from '../hooks'
 import { COMPONENT_LABEL, MAIN_METRIC, METRICS, VERSION_STATUS } from '../metrics'
+import { useMessages } from '@/i18n/core'
+import { modelMessages } from '../messages'
 import styles from './modelInfo.module.css'
 
 /** Storico versioni: sotto i 768px ogni riga diventa una scheda */
 export function VersionHistory() {
   const { data, isPending, isError, error, refetch } = useModelVersions()
+  const m = useMessages(modelMessages)
 
   return (
-    <Card title="Storico versioni">
+    <Card title={m.history}>
       {isPending && <Skeleton height="220px" />}
       {isError && <ErrorState error={error} onRetry={() => refetch()} />}
-      {data && data.length === 0 && (
-        <p className={styles.note}>
-          Nessuna versione pubblicata finora: la prima arriva dalla pipeline di addestramento.
-        </p>
-      )}
+      {data && data.length === 0 && <p className={styles.note}>{m.noVersions}</p>}
       {data && data.length > 0 && (
         <table className={styles.table}>
-          <caption className="visually-hidden">Versioni dei modelli, dalla più recente</caption>
+          <caption className="visually-hidden">{m.historyCaption}</caption>
           <thead>
             <tr>
-              <th scope="col">Versione</th>
-              <th scope="col">Modello</th>
-              <th scope="col">Pubblicata</th>
-              <th scope="col">Metrica principale</th>
-              <th scope="col">Stato</th>
+              <th scope="col">{m.version}</th>
+              <th scope="col">{m.model}</th>
+              <th scope="col">{m.published}</th>
+              <th scope="col">{m.mainMetric}</th>
+              <th scope="col">{m.status}</th>
             </tr>
           </thead>
           <tbody>
@@ -42,14 +41,14 @@ export function VersionHistory() {
                   <th scope="row" className="mono">
                     {v.version}
                   </th>
-                  <td data-label="Modello">{COMPONENT_LABEL[v.component]}</td>
-                  <td data-label="Pubblicata">{formatShortDate(v.publishedAt)}</td>
+                  <td data-label={m.model}>{COMPONENT_LABEL[v.component]}</td>
+                  <td data-label={m.published}>{formatShortDate(v.publishedAt)}</td>
                   <td>
                     <span className={styles.metricLabelInline}>{info.label}: </span>
                     {key in v.metrics ? info.format(v.metrics[key]) : '—'}
                   </td>
                   <td>
-                    <StatusTag label={status.label} tone={status.tone} />
+                    <StatusTag label={m[status.label]} tone={status.tone} />
                   </td>
                 </tr>
               )
@@ -57,10 +56,7 @@ export function VersionHistory() {
           </tbody>
         </table>
       )}
-      <p className={styles.note}>
-        Una versione «In valutazione» si prova sui casi di test: non produce i piani finché non
-        diventa attiva. Si pubblica solo dalla pipeline di addestramento.
-      </p>
+      <p className={styles.note}>{m.historyNote}</p>
     </Card>
   )
 }

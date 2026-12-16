@@ -1,4 +1,5 @@
 import type { Role, User } from '@/api/types/auth'
+import { localized } from '@/i18n/core'
 
 /**
  * Cosa può fare ogni ruolo nell'interfaccia: le stesse regole dei contratti (A).
@@ -31,10 +32,9 @@ export function can(user: User | null, permission: Permission): boolean {
 /** Pagina iniziale di ogni ruolo */
 export const homeOf = (user: User) => (can(user, 'office') ? '/' : '/operatore')
 
-export const ROLE_LABEL: Record<Role, string> = {
-  PLANNER: 'Pianificatore',
-  OPERATOR: 'Operatore',
-  ADMIN: 'Amministratore',
-}
+export const ROLE_LABEL = localized<Role, string>({
+  en: { PLANNER: 'Planner', OPERATOR: 'Operator', ADMIN: 'Administrator' },
+  it: { PLANNER: 'Pianificatore', OPERATOR: 'Operatore', ADMIN: 'Amministratore' },
+})
 
 export const roleText = (user: User) => user.roles.map((r) => ROLE_LABEL[r]).join(', ')

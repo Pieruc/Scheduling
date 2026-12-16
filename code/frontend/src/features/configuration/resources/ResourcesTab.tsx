@@ -12,24 +12,27 @@ import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
 import { StatusTag } from '@/components/StatusTag'
 import { formatEuro } from '@/lib/format'
+import { intlLocale, msg, useMessages } from '@/i18n/core'
 import { RESOURCE_TYPE_LABEL, type Tone } from '@/lib/labels'
+import { configMessages } from '../messages'
 import { useCalendars, useResources, useSkills } from '../hooks'
 import { ResourceForm } from './ResourceForm'
 import styles from './resources.module.css'
 
 /** Stato mostrato in tabella: disattivata, indisponibile adesso o nei prossimi 7 giorni, attiva. */
 function resourceStatus(r: Resource, now = Date.now()): { label: string; tone: Tone } {
-  if (!r.active) return { label: 'Disattivata', tone: 'grey' }
+  const m = msg(configMessages)
+  if (!r.active) return { label: m.disabled, tone: 'grey' }
   const week = now + 7 * 86_400_000
   const next = r.unavailability
     .filter((u) => new Date(u.to).getTime() > now && new Date(u.from).getTime() < week)
     .sort((a, b) => a.from.localeCompare(b.from))[0]
-  if (!next) return { label: 'Attiva', tone: 'green' }
+  if (!next) return { label: m.active, tone: 'green' }
   const running = new Date(next.from).getTime() <= now
-  const tone: Tone = /guast/i.test(next.reason) ? 'red' : 'amber'
+  const tone: Tone = /guast|breakdown|fault/i.test(next.reason) ? 'red' : 'amber'
   const when = running
-    ? 'in corso'
-    : new Date(next.from).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' })
+    ? m.now
+    : new Date(next.from).toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric' })
   return { label: `${next.reason} · ${when}`, tone }
 }
 
@@ -38,6 +41,7 @@ type Selection = 'new' | string | null
 
 export function ResourcesTab() {
   const resources = useResources()
+  const m = useMessages(configMessages)
   const { data: skills = [] } = useSkills()
   const { data: calendars = [] } = useCalendars()
   const [selection, setSelection] = useState<Selection>(null)
@@ -68,18 +72,16 @@ export function ResourcesTab() {
             <InputText
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cerca per codice o nome"
-              aria-label="Cerca risorse per codice o nome"
+              placeholder={m.search}
+              aria-label={m.searchLabel}
             />
           </IconField>
           {canWrite && (
-            <Button label="Nuova risorsa" icon="pi pi-plus" onClick={() => setSelection('new')} />
+            <Button label={m.newResource} icon="pi pi-plus" onClick={() => setSelection('new')} />
           )}
         </div>
 
-        {!formOpen && canWrite && (
-          <p className={styles.hint}>Scegli una riga per modificare la risorsa.</p>
-        )}
+        {!formOpen && canWrite && <p className={styles.hint}>{m.pickRow}</p>}
         {resources.isPending && <Skeleton height="320px" />}
         {resources.isError && (
           <ErrorState error={resources.error} onRetry={() => resources.refetch()} />
@@ -101,22 +103,22 @@ export function ResourcesTab() {
             }
             metaKeySelection={false}
             rowClassName={(r: Resource) => (r.active ? '' : styles.inactiveRow)}
-            emptyMessage="Nessuna risorsa corrisponde alla ricerca."
+            emptyMessage={m.noResourceMatch}
             className={styles.table}
-            aria-label="Elenco delle risorse"
+            aria-label={m.resourceList}
           >
             <Column
               field="id"
-              header="Codice"
+              header={m.code}
               body={(r: Resource) => <span className="mono">{r.id}</span>}
             />
-            <Column field="name" header="Nome" />
+            <Column field="name" header={m.name} />
             {/* Con il pannello aperto Tipo e Calendario si vedono nel form */}
             {!formOpen && (
-              <Column header="Tipo" body={(r: Resource) => RESOURCE_TYPE_LABEL[r.type]} />
+              <Column header={m.type} body={(r: Resource) => RESOURCE_TYPE_LABEL[r.type]} />
             )}
             <Column
-              header="Competenze"
+              header={m.skills}
               body={(r: Resource) =>
                 r.skills.map((s) => (
                   <span key={s} className={styles.chip}>
@@ -127,16 +129,16 @@ export function ResourcesTab() {
             />
             {!formOpen && (
               <Column
-                header="Calendario"
+                header={m.calendar}
                 body={(r: Resource) => calendarName.get(r.calendarId) ?? r.calendarId}
               />
             )}
             <Column
-              header="Costo orario"
+              header={m.costPerHour}
               body={(r: Resource) => (r.costPerHour === null ? '—' : formatEuro(r.costPerHour))}
             />
             <Column
-              header="Stato"
+              header={m.status}
               body={(r: Resource) => {
                 const s = resourceStatus(r)
                 return <StatusTag label={s.label} tone={s.tone} />
@@ -147,7 +149,7 @@ export function ResourcesTab() {
       </Card>
 
       {formOpen && (
-        <aside className={styles.panel} aria-label="Dettaglio della risorsa">
+        <aside className={styles.panel} aria-label={m.resourceDetail}>
           <Card>
             <ResourceForm
               // key: cambiando risorsa il form riparte dai suoi valori

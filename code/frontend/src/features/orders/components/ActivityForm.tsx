@@ -11,26 +11,31 @@ import { z } from 'zod'
 import type { Resource, Skill } from '@/api/types/config'
 import type { Activity } from '@/api/types/orders'
 import { FormField } from '@/components/FormField'
+import { common } from '@/i18n/common'
+import { intlLocale, useLang, useMessages, zodMessages } from '@/i18n/core'
+import { ordersMessages } from '../messages'
 import styles from './orderForm.module.css'
 
+const t = zodMessages(ordersMessages)
+
 const schema = z.object({
-  name: z.string().trim().min(1, 'Inserisci il nome dell’attività.'),
+  name: z.string().trim().min(1, t('nameRequired')),
   // Facoltative: senza competenze l'attività si assegna scegliendo direttamente le risorse
   requiredSkills: z.array(z.string()),
   modes: z
     .array(
       z
         .object({
-          resourceIds: z.array(z.string()).length(1, 'Scegli la risorsa.'),
+          resourceIds: z.array(z.string()).length(1, t('chooseResource')),
           hours: z.number().nullable(),
           unknown: z.boolean(),
         })
         .refine((m) => m.unknown || (m.hours !== null && m.hours > 0), {
           path: ['hours'],
-          message: 'Inserisci la durata, oppure lasciala stimare all’AI.',
+          ...t('durationRequired'),
         }),
     )
-    .min(1, 'Aggiungi almeno un modo di eseguirla.'),
+    .min(1, t('modeRequired')),
   after: z.array(z.string()),
 })
 
@@ -74,6 +79,8 @@ function toValues(a: Activity | undefined, after: string[]): Values {
 export function ActivityForm(props: ActivityFormProps) {
   const { activity, newId, others, after, resources, skills, onSave, onDelete, onClose } = props
   const isNew = !activity
+  const m = useMessages(ordersMessages)
+  const c = useMessages(common)
   const {
     control,
     register,
@@ -105,11 +112,11 @@ export function ActivityForm(props: ActivityFormProps) {
 
   const askDelete = () =>
     confirmDialog({
-      header: `Togliere ${activity?.name}?`,
-      message: 'Spariscono anche le sue precedenze. La modifica vale dopo “Salva modifiche”.',
+      header: m.removeTitle(activity?.name ?? ''),
+      message: m.removeText,
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Togli attività',
-      rejectLabel: 'Annulla',
+      acceptLabel: m.removeActivity,
+      rejectLabel: c.cancel,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: onDelete,
@@ -120,7 +127,7 @@ export function ActivityForm(props: ActivityFormProps) {
       {!isNew && onDelete && (
         <Button
           type="button"
-          label="Togli attività"
+          label={m.removeActivity}
           icon="pi pi-trash"
           severity="danger"
           text
@@ -128,11 +135,11 @@ export function ActivityForm(props: ActivityFormProps) {
           onClick={askDelete}
         />
       )}
-      <Button type="button" label="Annulla" outlined onClick={onClose} />
+      <Button type="button" label={c.cancel} outlined onClick={onClose} />
       <Button
         type="submit"
         form="activity-form"
-        label={isNew ? 'Aggiungi' : 'Applica'}
+        label={isNew ? c.add : m.apply}
         icon="pi pi-check"
       />
     </div>
@@ -142,22 +149,18 @@ export function ActivityForm(props: ActivityFormProps) {
     <Dialog
       visible
       onHide={onClose}
-      header={isNew ? 'Nuova attività' : `Modifica ${activity.name}`}
+      header={isNew ? m.newActivity : m.edit(activity.name)}
       footer={footer}
       className={styles.dialog}
       draggable={false}
       blockScroll
     >
       <form id="activity-form" className={styles.form} onSubmit={submit} noValidate>
-        <FormField id="act-name" label="Nome" hint="Es. Sbavatura" error={errors.name?.message}>
+        <FormField id="act-name" label={m.name} hint={m.nameHint} error={errors.name?.message}>
           {(aria) => <InputText {...aria} invalid={aria['aria-invalid']} {...register('name')} />}
         </FormField>
 
-        <FormField
-          id="act-skills"
-          label="Competenze richieste"
-          error={errors.requiredSkills?.message}
-        >
+        <FormField id="act-skills" label={m.requiredSkills} error={errors.requiredSkills?.message}>
           {(aria) => (
             <Controller
               control={control}
@@ -171,7 +174,7 @@ export function ActivityForm(props: ActivityFormProps) {
                   optionValue="code"
                   onChange={(e) => field.onChange(e.value)}
                   display="chip"
-                  placeholder="Scegli"
+                  placeholder={m.choose}
                   invalid={aria['aria-invalid']}
                 />
               )}
@@ -180,11 +183,8 @@ export function ActivityForm(props: ActivityFormProps) {
         </FormField>
 
         <fieldset className={styles.fieldset}>
-          <legend className={styles.legend}>Come si può eseguire</legend>
-          <p className={styles.hint}>
-            Una risorsa per ogni alternativa, ognuna con la sua durata: il sistema sceglie la
-            migliore. Si propongono solo le risorse attive con le competenze richieste.
-          </p>
+          <legend className={styles.legend}>{m.howToPerform}</legend>
+          <p className={styles.hint}>{m.modesHint}</p>
           {modes.fields.map((f, i) => (
             <ModeRow
               key={f.id}
@@ -200,7 +200,7 @@ export function ActivityForm(props: ActivityFormProps) {
           {errors.modes?.message && <span className={styles.error}>{errors.modes.message}</span>}
           <Button
             type="button"
-            label="Aggiungi alternativa"
+            label={m.addAlternative}
             icon="pi pi-plus"
             outlined
             size="small"
@@ -209,11 +209,7 @@ export function ActivityForm(props: ActivityFormProps) {
           />
         </fieldset>
 
-        <FormField
-          id="act-after"
-          label="Dopo"
-          hint="Le attività che devono finire prima che questa possa iniziare."
-        >
+        <FormField id="act-after" label={m.after} hint={m.afterHint}>
           {(aria) => (
             <Controller
               control={control}
@@ -227,8 +223,8 @@ export function ActivityForm(props: ActivityFormProps) {
                   optionValue="id"
                   onChange={(e) => field.onChange(e.value)}
                   display="chip"
-                  placeholder="Nessuna"
-                  emptyMessage="Nessun’altra attività"
+                  placeholder={m.none}
+                  emptyMessage={m.noOtherActivity}
                   aria-describedby={aria['aria-describedby']}
                 />
               )}
@@ -252,11 +248,13 @@ type ModeRowProps = {
 
 function ModeRow({ index, control, register, options, errors, canRemove, onRemove }: ModeRowProps) {
   const unknown = useWatch({ control, name: `modes.${index}.unknown` })
+  const m = useMessages(ordersMessages)
+  const lang = useLang()
   return (
     <div className={styles.mode}>
       <FormField
         id={`act-mode-${index}-res`}
-        label={`Risorsa (alternativa ${index + 1})`}
+        label={m.resourceAlt(index + 1)}
         error={errors?.resourceIds?.message}
       >
         {(aria) => (
@@ -273,15 +271,19 @@ function ModeRow({ index, control, register, options, errors, canRemove, onRemov
                 optionLabel="name"
                 optionValue="id"
                 onChange={(e) => field.onChange(e.value ? [e.value] : [])}
-                placeholder="Scegli"
-                emptyMessage="Nessuna risorsa ha queste competenze"
+                placeholder={m.choose}
+                emptyMessage={m.noResourceWithSkills}
                 invalid={aria['aria-invalid']}
               />
             )}
           />
         )}
       </FormField>
-      <FormField id={`act-mode-${index}-hours`} label="Durata (ore)" error={errors?.hours?.message}>
+      <FormField
+        id={`act-mode-${index}-hours`}
+        label={m.durationHours}
+        error={errors?.hours?.message}
+      >
         {(aria) => (
           <Controller
             control={control}
@@ -296,10 +298,10 @@ function ModeRow({ index, control, register, options, errors, canRemove, onRemov
                 max={200}
                 step={0.25}
                 maxFractionDigits={2}
-                locale="it-IT"
+                locale={intlLocale(lang)}
                 suffix=" h"
                 disabled={unknown}
-                placeholder={unknown ? 'La stima l’AI' : undefined}
+                placeholder={unknown ? m.aiEstimates : undefined}
                 invalid={aria['aria-invalid']}
               />
             )}
@@ -311,14 +313,14 @@ function ModeRow({ index, control, register, options, errors, canRemove, onRemov
         icon="pi pi-trash"
         text
         severity="danger"
-        aria-label={`Togli l’alternativa ${index + 1}`}
+        aria-label={m.removeAlt(index + 1)}
         disabled={!canRemove}
         onClick={onRemove}
         className={styles.remove}
       />
       <label className={styles.unknown}>
         <input type="checkbox" {...register(`modes.${index}.unknown`)} />
-        Durata non nota: la stima l’AI dagli storici
+        {m.unknownDuration}
       </label>
     </div>
   )

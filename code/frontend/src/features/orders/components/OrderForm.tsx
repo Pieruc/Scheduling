@@ -12,36 +12,32 @@ import { ApiError, errorMessage } from '@/api/errors'
 import type { Order, OrderInput } from '@/api/types/orders'
 import { useToast } from '@/app/toast/toastContext'
 import { FormField } from '@/components/FormField'
+import { common } from '@/i18n/common'
 import { useDomainProfiles } from '@/features/configuration/hooks'
+import { intlLocale, msg, useLang, useMessages, zodMessages } from '@/i18n/core'
 import { useSaveOrder } from '../hooks'
+import { ordersMessages } from '../messages'
 import styles from './orderForm.module.css'
 
-const PRIORITIES = [
-  { value: 1, label: 'Bassa' },
-  { value: 2, label: 'Media' },
-  { value: 3, label: 'Alta' },
-]
+const t = zodMessages(ordersMessages)
 
 const schema = z
   .object({
     id: z
       .string()
       .trim()
-      .regex(/^[A-Z]+-\d+$/, 'Usa il formato C-105.'),
-    customer: z.string().trim().min(1, 'Inserisci il cliente.'),
-    description: z.string().trim().min(1, 'Descrivi il lavoro in poche parole.'),
-    domainProfile: z.string().min(1, 'Scegli un profilo.'),
-    releaseDate: z.date({ error: 'Scegli da quando si può iniziare.' }),
+      .regex(/^[A-Z]+-\d+$/, t('idFormat')),
+    customer: z.string().trim().min(1, t('customerRequired')),
+    description: z.string().trim().min(1, t('descriptionRequired')),
+    domainProfile: z.string().min(1, t('profileRequired')),
+    releaseDate: z.date(t('releaseRequired')),
     dueDate: z.date().nullable(),
-    priority: z.number({ error: 'Scegli la priorità.' }),
-    weight: z
-      .number({ error: 'Inserisci il peso.' })
-      .min(0.5, 'Almeno 0,5.')
-      .max(10, 'Al massimo 10.'),
+    priority: z.number(t('priorityRequired')),
+    weight: z.number(t('weightRequired')).min(0.5, t('weightMin')).max(10, t('weightMax')),
   })
   .refine((v) => !v.dueDate || v.dueDate > v.releaseDate, {
     path: ['dueDate'],
-    message: 'La scadenza deve venire dopo la data di rilascio.',
+    ...t('dueAfterRelease'),
   })
 
 type Values = z.infer<typeof schema>
@@ -84,6 +80,14 @@ type OrderFormProps = {
 /** Finestra per creare una commessa o modificarne i dati (le attività si gestiscono nel grafo) */
 export function OrderForm({ order, onClose }: OrderFormProps) {
   const isNew = !order
+  const m = useMessages(ordersMessages)
+  const c = useMessages(common)
+  const lang = useLang()
+  const priorities = [
+    { value: 1, label: m.low },
+    { value: 2, label: m.medium },
+    { value: 3, label: m.high },
+  ]
   const toast = useToast()
   const save = useSaveOrder()
   const { data: profiles = [] } = useDomainProfiles()
@@ -105,7 +109,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
       {
         onSuccess: (saved) => {
           toast.success(
-            isNew ? 'Commessa creata' : 'Dati salvati',
+            isNew ? msg(ordersMessages).orderCreated : msg(ordersMessages).detailsSaved,
             `${saved.id} · ${saved.customer}`,
           )
           onClose(saved)
@@ -116,7 +120,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
               setError(e.path as FieldPath<Values>, { message: e.message }, { shouldFocus: true })
             }
           } else {
-            toast.error('Salvataggio non riuscito', errorMessage(error))
+            toast.error(msg(ordersMessages).saveFailed, errorMessage(error))
           }
         },
       },
@@ -124,11 +128,11 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
 
   const footer = (
     <div className={styles.footer}>
-      <Button type="button" label="Annulla" outlined onClick={() => onClose()} />
+      <Button type="button" label={c.cancel} outlined onClick={() => onClose()} />
       <Button
         type="submit"
         form="order-form"
-        label={isNew ? 'Crea commessa' : 'Salva dati'}
+        label={isNew ? m.createOrder : m.saveDetails}
         icon="pi pi-check"
         loading={save.isPending}
         disabled={!isNew && !isDirty}
@@ -140,7 +144,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
     <Dialog
       visible
       onHide={() => onClose()}
-      header={isNew ? 'Nuova commessa' : `Modifica ${order.id}`}
+      header={isNew ? m.newOrder : m.editTitle(order.id)}
       footer={footer}
       className={styles.dialog}
       draggable={false}
@@ -150,8 +154,8 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
         <div className={styles.twoCols}>
           <FormField
             id="order-id"
-            label="Codice"
-            hint={isNew ? 'Es. C-105' : undefined}
+            label={m.code}
+            hint={isNew ? m.codeHint : undefined}
             error={errors.id?.message}
           >
             {(aria) => (
@@ -164,7 +168,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
               />
             )}
           </FormField>
-          <FormField id="order-customer" label="Cliente" error={errors.customer?.message}>
+          <FormField id="order-customer" label={m.customer} error={errors.customer?.message}>
             {(aria) => (
               <InputText {...aria} invalid={aria['aria-invalid']} {...register('customer')} />
             )}
@@ -173,8 +177,8 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
 
         <FormField
           id="order-description"
-          label="Lavoro"
-          hint="Es. Telaio carrello"
+          label={m.work}
+          hint={m.workHint}
           error={errors.description?.message}
         >
           {(aria) => (
@@ -183,11 +187,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
         </FormField>
 
         <div className={styles.twoCols}>
-          <FormField
-            id="order-release"
-            label="Si può iniziare dal"
-            error={errors.releaseDate?.message}
-          >
+          <FormField id="order-release" label={m.canStart} error={errors.releaseDate?.message}>
             {(aria) => (
               <Controller
                 control={control}
@@ -210,8 +210,8 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
           </FormField>
           <FormField
             id="order-due"
-            label="Scadenza"
-            hint="Se manca, il sistema la chiederà prima di pianificare."
+            label={m.dueDate}
+            hint={m.dueHint}
             error={errors.dueDate?.message}
           >
             {(aria) => (
@@ -228,7 +228,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
                     readOnlyInput
                     showIcon
                     showButtonBar
-                    placeholder="Non ancora nota"
+                    placeholder={m.notKnownYet}
                     invalid={aria['aria-invalid']}
                     aria-describedby={aria['aria-describedby']}
                   />
@@ -241,7 +241,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
         <div className={styles.twoCols}>
           <div className={styles.group} role="group" aria-labelledby="order-priority-label">
             <span id="order-priority-label" className={styles.groupLabel}>
-              Priorità
+              {m.priorityLabel}
             </span>
             <Controller
               control={control}
@@ -249,7 +249,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
               render={({ field }) => (
                 <SelectButton
                   value={field.value}
-                  options={PRIORITIES}
+                  options={priorities}
                   onChange={(e) => e.value !== null && field.onChange(e.value)}
                   allowEmpty={false}
                   className={styles.priority}
@@ -259,8 +259,8 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
           </div>
           <FormField
             id="order-weight"
-            label="Peso del ritardo"
-            hint="Quanto pesa un’ora di ritardo rispetto alle altre commesse."
+            label={m.delayWeight}
+            hint={m.delayWeightHint}
             error={errors.weight?.message}
           >
             {(aria) => (
@@ -279,7 +279,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
                     minFractionDigits={0}
                     maxFractionDigits={1}
                     showButtons
-                    locale="it-IT"
+                    locale={intlLocale(lang)}
                     invalid={aria['aria-invalid']}
                     aria-describedby={aria['aria-describedby']}
                   />
@@ -289,11 +289,7 @@ export function OrderForm({ order, onClose }: OrderFormProps) {
           </FormField>
         </div>
 
-        <FormField
-          id="order-profile"
-          label="Profilo di dominio"
-          error={errors.domainProfile?.message}
-        >
+        <FormField id="order-profile" label={m.domainProfile} error={errors.domainProfile?.message}>
           {(aria) => (
             <Controller
               control={control}

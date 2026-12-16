@@ -3,6 +3,8 @@ import type { PlanSummary } from '@/api/types/plans'
 import { StatusTag } from '@/components/StatusTag'
 import { formatEuro, formatHours, formatPercent, formatWorkDuration } from '@/lib/format'
 import { PLAN_STATUS, VARIANT_INFO, VARIANT_LABEL } from '@/lib/labels'
+import { useMessages } from '@/i18n/core'
+import { plansMessages } from '../messages'
 import styles from './plans.module.css'
 
 /** Stati di un piano già deciso (i piani da valutare non mostrano nulla) */
@@ -15,6 +17,7 @@ type PlanCardProps = {
 
 /** Una delle tre alternative: KPI, frase di riepilogo, link al Gantt. */
 export function PlanCard({ plan, recommended }: PlanCardProps) {
+  const m = useMessages(plansMessages)
   const variant = plan.variant ?? 'BALANCED'
   const info = VARIANT_INFO[variant]
   const k = plan.kpis
@@ -26,7 +29,7 @@ export function PlanCard({ plan, recommended }: PlanCardProps) {
       aria-labelledby={titleId}
     >
       {recommended && plan.status === 'PROPOSED' && (
-        <span className={styles.ribbon}>Migliore con i tuoi pesi</span>
+        <span className={styles.ribbon}>{m.bestWithWeights}</span>
       )}
       <div className={styles.cardTags}>
         <StatusTag label={info.tagline} tone={info.tone} />
@@ -35,26 +38,25 @@ export function PlanCard({ plan, recommended }: PlanCardProps) {
         )}
       </div>
       <h2 id={titleId} className={styles.planTitle}>
-        Piano {info.letter} · {VARIANT_LABEL[variant]}
+        {m.plan(info.letter, VARIANT_LABEL[variant])}
       </h2>
 
       {k && (
         <dl className={styles.kpis}>
-          <dt>Durata totale</dt>
+          <dt>{m.totalDuration}</dt>
           <dd>{formatWorkDuration(k.makespanMin)}</dd>
-          <dt>Ritardo totale</dt>
+          <dt>{m.totalDelay}</dt>
           <dd className={k.totalTardinessMin > 0 ? styles.bad : styles.good}>
             {formatHours(k.totalTardinessMin)}
-            {k.lateOrders > 0 &&
-              ` (${k.lateOrders} ${k.lateOrders === 1 ? 'commessa' : 'commesse'})`}
+            {k.lateOrders > 0 && m.lateOrders(k.lateOrders)}
           </dd>
-          <dt>Straordinari</dt>
+          <dt>{m.overtime}</dt>
           <dd>{formatHours(k.overtimeMin)}</dd>
-          <dt>Cambi di setup</dt>
+          <dt>{m.setupChanges}</dt>
           <dd>{k.setupCount}</dd>
-          <dt>Utilizzo medio</dt>
+          <dt>{m.avgUtilization}</dt>
           <dd>{formatPercent(k.avgUtilization)}</dd>
-          <dt>Costo stimato</dt>
+          <dt>{m.estimatedCost}</dt>
           <dd className={styles.cost}>{formatEuro(k.estimatedCost)}</dd>
         </dl>
       )}
@@ -64,10 +66,10 @@ export function PlanCard({ plan, recommended }: PlanCardProps) {
       <Link
         to={`/piani/${plan.id}`}
         className={`p-button ${recommended ? '' : 'p-button-outlined'} ${styles.openLink}`}
-        aria-label={`Apri nel Gantt il piano ${info.letter}, ${VARIANT_LABEL[variant].toLowerCase()}`}
+        aria-label={m.openGanttLabel(info.letter, VARIANT_LABEL[variant].toLowerCase())}
       >
         <i className="pi pi-chart-bar" aria-hidden="true" />
-        Apri nel Gantt
+        {m.openGantt}
       </Link>
     </article>
   )

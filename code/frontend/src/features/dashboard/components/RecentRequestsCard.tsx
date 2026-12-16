@@ -11,6 +11,8 @@ import { requestStatus, solverLabel, VARIANT_LABEL } from '@/lib/labels'
 import { useResources } from '@/features/configuration/hooks'
 import { requestTitle } from '@/features/plans/requestText'
 import { useRecentPlanRequests } from '../hooks'
+import { useMessages } from '@/i18n/core'
+import { dashboardMessages } from '../messages'
 import styles from './dashboard.module.css'
 
 /** Un valore unico o un intervallo "min – max" sui piani della richiesta */
@@ -29,9 +31,10 @@ function requestHref(r: PlanRequest) {
 export function RecentRequestsCard() {
   const { data, isPending, isError, error, refetch } = useRecentPlanRequests()
   const resources = useResources()
+  const m = useMessages(dashboardMessages)
 
   return (
-    <Card title="Piani recenti" action={<Link to="/piani">Vedi tutti i piani</Link>}>
+    <Card title={m.recentPlans} action={<Link to="/piani">{m.allPlans}</Link>}>
       {isPending && <Skeleton height="200px" />}
       {isError && <ErrorState error={error} onRetry={() => refetch()} />}
       {data && (
@@ -43,13 +46,13 @@ export function RecentRequestsCard() {
           stripedRows={false}
         >
           <Column
-            header="Richiesta"
+            header={m.request}
             body={(r: PlanRequest) => (
               <div>
                 <Link to={requestHref(r)}>{requestTitle(r, resources.data)}</Link>
                 <div className={styles.sub}>
                   {r.plans.length > 1
-                    ? `${r.plans.length} piani`
+                    ? m.plansCount(r.plans.length)
                     : r.plans[0]?.variant
                       ? VARIANT_LABEL[r.plans[0].variant]
                       : ''}
@@ -57,15 +60,15 @@ export function RecentRequestsCard() {
               </div>
             )}
           />
-          <Column header="Creata" body={(r: PlanRequest) => formatDateTime(r.createdAt)} />
+          <Column header={m.created} body={(r: PlanRequest) => formatDateTime(r.createdAt)} />
           <Column
-            header="Generato da"
+            header={m.generatedBy}
             body={(r: PlanRequest) =>
               r.plans[0] ? solverLabel(r.plans[0].solver, r.plans[0].modelVersion) : '—'
             }
           />
           <Column
-            header="Durata totale"
+            header={m.totalDuration}
             body={(r: PlanRequest) =>
               range(
                 r.plans.flatMap((p) => (p.kpis ? [p.kpis.makespanMin] : [])),
@@ -74,7 +77,7 @@ export function RecentRequestsCard() {
             }
           />
           <Column
-            header="Costo stimato"
+            header={m.estimatedCost}
             body={(r: PlanRequest) =>
               range(
                 r.plans.flatMap((p) => (p.kpis ? [p.kpis.estimatedCost] : [])),
@@ -83,7 +86,7 @@ export function RecentRequestsCard() {
             }
           />
           <Column
-            header="Stato"
+            header={m.status}
             body={(r: PlanRequest) => {
               const s = requestStatus(r)
               return <StatusTag label={s.label} tone={s.tone} />

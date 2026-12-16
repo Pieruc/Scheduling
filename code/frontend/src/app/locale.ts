@@ -1,7 +1,11 @@
-import { addLocale, locale } from 'primereact/api'
+import { addLocale } from 'primereact/api'
+import { applyLang } from '@/i18n/core'
 
-/** Testi italiani dei componenti PrimeReact (calendari, selezioni, conferme). */
-export function setupItalianLocale() {
+/**
+ * Testi dei componenti PrimeReact (calendari, selezioni, conferme): l'inglese è già in
+ * PrimeReact, l'italiano lo aggiungiamo qui. Poi si applica la lingua scelta.
+ */
+export function setupLocales() {
   addLocale('it', {
     firstDayOfWeek: 1,
     dayNames: ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'],
@@ -54,5 +58,6 @@ export function setupItalianLocale() {
     emptyFilterMessage: 'Nessun risultato',
     dateFormat: 'dd/mm/yy',
   })
-  locale('it')
+  addLocale('en', { firstDayOfWeek: 1, dateFormat: 'dd/mm/yy' })
+  applyLang()
 }

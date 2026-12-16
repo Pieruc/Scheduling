@@ -1,29 +1,33 @@
 import { z } from 'zod'
 import type { Resource, ResourceInput } from '@/api/types/config'
+import { zodMessages } from '@/i18n/core'
+import { configMessages } from '../messages'
 
-/** Regole del form di una risorsa: tutte qui, con i messaggi in italiano. */
+const t = zodMessages(configMessages)
+
+/** Regole del form di una risorsa: tutte qui, con i messaggi nella lingua scelta. */
 export const resourceSchema = z.object({
   id: z
     .string()
     .trim()
-    .min(1, 'Inserisci un codice.')
-    .regex(/^[A-Z0-9-]+$/, 'Solo lettere maiuscole, numeri e trattini (es. R-CNC-03).'),
-  name: z.string().trim().min(1, 'Inserisci un nome.'),
+    .min(1, t('enterCode'))
+    .regex(/^[A-Z0-9-]+$/, t('codeFormat')),
+  name: z.string().trim().min(1, t('enterName')),
   type: z.enum(['MACHINE', 'PERSON', 'ROOM']),
-  capacity: z.number({ error: 'Inserisci la capacità.' }).int().min(1, 'Almeno 1.'),
+  capacity: z.number(t('capacityRequired')).int().min(1, t('atLeastOne')),
   // Facoltative, come nel backend: una risorsa senza competenze si usa scegliendola nelle attività
   skills: z.array(z.string()),
-  calendarId: z.string().min(1, 'Scegli un calendario.'),
-  costPerHour: z.number().min(0, 'Non può essere negativo.').nullable(),
+  calendarId: z.string().min(1, t('chooseCalendar')),
+  costPerHour: z.number().min(0, t('notNegative')).nullable(),
   unavailability: z.array(
     z
       .object({
-        from: z.date({ error: 'Scegli l’inizio.' }),
-        to: z.date({ error: 'Scegli la fine.' }),
-        reason: z.string().trim().min(1, 'Scrivi il motivo.'),
+        from: z.date(t('chooseStart')),
+        to: z.date(t('chooseEnd')),
+        reason: z.string().trim().min(1, t('writeReason')),
       })
       .refine((u) => u.to > u.from, {
-        message: 'La fine deve essere dopo l’inizio.',
+        ...t('endAfterStart'),
         path: ['to'],
       }),
   ),

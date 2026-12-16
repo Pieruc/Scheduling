@@ -2,6 +2,8 @@ import type { Baseline, PlanSummary } from '@/api/types/plans'
 import { Card } from '@/components/Card'
 import { formatEuro, formatHours, formatWorkDuration } from '@/lib/format'
 import { VARIANT_INFO, VARIANT_LABEL } from '@/lib/labels'
+import { useMessages } from '@/i18n/core'
+import { plansMessages } from '../messages'
 import styles from './plans.module.css'
 
 type BaselineComparisonProps = {
@@ -11,19 +13,20 @@ type BaselineComparisonProps = {
 
 /** Lo stesso problema risolto con le regole classiche: quanto aggiunge l'AI. */
 export function BaselineComparison({ recommended, baselines }: BaselineComparisonProps) {
+  const m = useMessages(plansMessages)
   const variant = recommended.variant ?? 'BALANCED'
   // Senza modello AI attivo i piani li fa già una regola di riserva: non chiamarli "AI"
   const byAi = recommended.solver === 'POLICY'
   const rows = [
     {
       key: 'ai',
-      name: `${byAi ? 'AI' : 'Proposto'} · Piano ${VARIANT_INFO[variant].letter} (${VARIANT_LABEL[variant].toLowerCase()})`,
+      name: `${byAi ? 'AI' : m.proposed} · ${m.planName(VARIANT_INFO[variant].letter, VARIANT_LABEL[variant].toLowerCase())}`,
       kpis: recommended.kpis!,
       ai: true,
     },
     ...baselines.map((b) => ({
       key: b.solver,
-      name: `Regola ${b.solver}`,
+      name: m.rule(b.solver),
       kpis: b.kpis,
       ai: false,
     })),
@@ -31,23 +34,19 @@ export function BaselineComparison({ recommended, baselines }: BaselineCompariso
   const maxTardiness = Math.max(1, ...rows.map((r) => r.kpis.totalTardinessMin))
 
   return (
-    <Card title="Rispetto alle regole classiche">
-      <p className={styles.muted}>
-        {byAi
-          ? 'Gli stessi dati pianificati con le regole di riserva, per vedere quanto aggiunge l’AI.'
-          : 'Il modello AI non era disponibile: i piani vengono già da una regola di riserva, qui confrontata con le altre.'}
-      </p>
+    <Card title={m.vsRules}>
+      <p className={styles.muted}>{byAi ? m.vsRulesAi : m.vsRulesNoAi}</p>
       <div className={styles.tableWrap}>
         <table className={styles.compare}>
           <thead>
             <tr>
-              <th scope="col">Metodo</th>
-              <th scope="col">Durata totale</th>
-              <th scope="col">Ritardo totale</th>
-              <th scope="col">Straordinari</th>
-              <th scope="col">Costo stimato</th>
+              <th scope="col">{m.method}</th>
+              <th scope="col">{m.totalDuration}</th>
+              <th scope="col">{m.totalDelay}</th>
+              <th scope="col">{m.overtime}</th>
+              <th scope="col">{m.estimatedCost}</th>
               <th scope="col" className={styles.scaleCol}>
-                Ritardo a confronto
+                {m.delayCompared}
               </th>
             </tr>
           </thead>

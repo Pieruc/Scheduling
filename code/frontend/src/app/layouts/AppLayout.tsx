@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { Logo } from '@/components/Logo'
+import { common } from '@/i18n/common'
+import { useMessages } from '@/i18n/core'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
 
@@ -11,6 +13,7 @@ import styles from './AppLayout.module.css'
  */
 export function AppLayout() {
   const { pathname } = useLocation()
+  const c = useMessages(common)
   // Pagina in cui il menu è stato aperto: cambiando pagina il menu risulta chiuso da solo.
   const [openedOn, setOpenedOn] = useState<string | null>(null)
   const menuOpen = openedOn === pathname
@@ -27,7 +30,7 @@ export function AppLayout() {
   return (
     <div className={styles.shell}>
       <a href="#contenuto" className="skip-link">
-        Vai al contenuto
+        {c.skipToContent}
       </a>
 
       <header className={styles.topbar}>
@@ -40,7 +43,7 @@ export function AppLayout() {
           onClick={() => setMenuOpen(!menuOpen)}
         >
           <i className={`pi ${menuOpen ? 'pi-times' : 'pi-bars'}`} aria-hidden="true" />
-          {menuOpen ? 'Chiudi' : 'Menu'}
+          {menuOpen ? c.close : 'Menu'}
         </button>
       </header>
 

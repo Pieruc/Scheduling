@@ -2,6 +2,8 @@ import type { ActiveModel, ModelComponent } from '@/api/types/models'
 import { Card } from '@/components/Card'
 import { formatShortDate } from '@/lib/format'
 import { METRICS } from '../metrics'
+import { useMessages } from '@/i18n/core'
+import { modelMessages } from '../messages'
 import styles from './modelInfo.module.css'
 
 type ModelCardProps = {
@@ -17,6 +19,7 @@ type ModelCardProps = {
 
 /** Un modello attivo: versione, da quando, metriche spiegate a parole */
 export function ModelCard({ component, title, role, model, note, fallback }: ModelCardProps) {
+  const m = useMessages(modelMessages)
   if (!model) {
     return (
       <Card className={styles.modelCard}>
@@ -25,10 +28,10 @@ export function ModelCard({ component, title, role, model, note, fallback }: Mod
           <p className={styles.role}>{role}</p>
         </div>
         <p className={styles.version}>
-          <span className={styles.since}>Nessuna versione pubblicata</span>
+          <span className={styles.since}>{m.noVersion}</span>
         </p>
         <p className={styles.note}>
-          {fallback} Il primo modello arriva dalla pipeline di addestramento.
+          {fallback} {m.firstModel}
         </p>
       </Card>
     )
@@ -43,7 +46,7 @@ export function ModelCard({ component, title, role, model, note, fallback }: Mod
       </div>
       <p className={styles.version}>
         <span className="mono">{model.version}</span>
-        <span className={styles.since}>attivo dal {formatShortDate(model.publishedAt)}</span>
+        <span className={styles.since}>{m.activeSince(formatShortDate(model.publishedAt))}</span>
       </p>
       <dl className={styles.metrics}>
         {known.map(([key, info]) => (
@@ -59,8 +62,8 @@ export function ModelCard({ component, title, role, model, note, fallback }: Mod
         {model.datasetVersion && (
           <>
             {' '}
-            Addestrato sul dataset <span className="mono">{model.datasetVersion}</span>
-            {model.specVersion && <> · legge la ProblemSpec {model.specVersion}</>}.
+            {m.trainedOn} <span className="mono">{model.datasetVersion}</span>
+            {model.specVersion && m.readsSpec(model.specVersion)}.
           </>
         )}
       </p>

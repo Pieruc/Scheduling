@@ -11,7 +11,9 @@ import '@xyflow/react/style.css'
 import { Button } from 'primereact/button'
 import { useMemo, useState } from 'react'
 import type { Activity, Precedence } from '@/api/types/orders'
+import { useMessages } from '@/i18n/core'
 import { layers } from '@/lib/graph'
+import { ordersMessages } from '../messages'
 import { ActivityNode, type ActivityFlowNode } from './ActivityNode'
 import styles from './graph.module.css'
 
@@ -69,6 +71,7 @@ const edgeId = (p: { from: string; to: string }) => `${p.from}->${p.to}`
 export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
   const { activities, precedences, describe, onAdd, onRemove, vertical } = props
   const { fitView, fitBounds, zoomIn, zoomOut } = useReactFlow()
+  const m = useMessages(ordersMessages)
   // Le posizioni si possono trascinare: stato locale, non vanno salvate (il contratto non le prevede)
   const [nodes, setNodes] = useState(() =>
     initialNodes(activities, precedences, describe, vertical),
@@ -94,9 +97,9 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
         selected: edgeId(p) === selectedEdge,
         markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
         className: styles.edge,
-        ariaLabel: `${name.get(p.from)} prima di ${name.get(p.to)}`,
+        ariaLabel: m.before(name.get(p.from) ?? p.from, name.get(p.to) ?? p.to),
       })),
-    [precedences, selectedEdge, name],
+    [precedences, selectedEdge, name, m],
   )
 
   const onNodesChange: OnNodesChange<ActivityFlowNode> = (changes) =>
@@ -106,8 +109,11 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
     const problem = onAdd(c.source, c.target)
     setMessage(
       problem
-        ? { text: `Precedenza rifiutata: ${problem}`, error: true }
-        : { text: `Aggiunta: ${name.get(c.source)} prima di ${name.get(c.target)}.`, error: false },
+        ? { text: m.rejected(problem), error: true }
+        : {
+            text: m.added(name.get(c.source) ?? c.source, name.get(c.target) ?? c.target),
+            error: false,
+          },
     )
   }
 
@@ -116,7 +122,10 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
     if (!p) return
     onRemove(p.from, p.to)
     setSelectedEdge(null)
-    setMessage({ text: `Tolta: ${name.get(p.from)} prima di ${name.get(p.to)}.`, error: false })
+    setMessage({
+      text: m.removed(name.get(p.from) ?? p.from, name.get(p.to) ?? p.to),
+      error: false,
+    })
   }
 
   return (
@@ -148,7 +157,7 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
           onEdgesDelete={(deleted) => {
             deleted.forEach((e) => onRemove(e.source, e.target))
             setSelectedEdge(null)
-            setMessage({ text: 'Precedenza tolta.', error: false })
+            setMessage({ text: m.precedenceRemoved, error: false })
           }}
           deleteKeyCode={['Backspace', 'Delete']}
           // La rotella fa scorrere la pagina, non zooma (niente "scroll-jacking")
@@ -157,7 +166,7 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
           minZoom={0.25}
           maxZoom={1.5}
           proOptions={{ hideAttribution: true }}
-          aria-label="Grafo delle attività: trascina da un’attività all’altra per creare una precedenza"
+          aria-label={m.graphLabel}
         >
           <Background gap={16} size={1} color="#dde3eb" />
         </ReactFlow>
@@ -169,28 +178,28 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
             type="button"
             icon="pi pi-search-plus"
             outlined
-            aria-label="Ingrandisci il grafo"
+            aria-label={m.zoomIn}
             onClick={() => zoomIn()}
           />
           <Button
             type="button"
             icon="pi pi-search-minus"
             outlined
-            aria-label="Rimpicciolisci il grafo"
+            aria-label={m.zoomOut}
             onClick={() => zoomOut()}
           />
           <Button
             type="button"
             icon="pi pi-expand"
             outlined
-            aria-label="Adatta il grafo allo spazio"
+            aria-label={m.fit}
             onClick={() => fitView(FIT)}
           />
         </div>
         {selectedEdge && (
           <Button
             type="button"
-            label="Togli la precedenza selezionata"
+            label={m.removeSelected}
             icon="pi pi-times"
             severity="danger"
             outlined
@@ -204,10 +213,7 @@ export function ProcessGraphEditor(props: ProcessGraphEditorProps) {
         role="status"
         aria-live="polite"
       >
-        {message?.text ??
-          (vertical
-            ? 'Trascina dal pallino sotto un’attività a quello sopra un’altra per creare una precedenza, oppure usa la colonna “Dopo”. Tocca una freccia per toglierla.'
-            : 'Trascina dal pallino a destra di un’attività a quello a sinistra di un’altra per creare una precedenza. Clicca una freccia per toglierla.')}
+        {message?.text ?? (vertical ? m.hintVertical : m.hintHorizontal)}
       </p>
     </div>
   )

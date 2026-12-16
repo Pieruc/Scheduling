@@ -1,24 +1,29 @@
 import { z } from 'zod'
 import type { Calendar, CalendarInput, Shift } from '@/api/types/config'
+import { msg, zodMessages } from '@/i18n/core'
+import { configMessages } from '../messages'
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Orario non valido.')
+const t = zodMessages(configMessages)
+
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, t('invalidTime'))
 
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
-/** Regole del form di un calendario, con i messaggi in italiano */
+/** Regole del form di un calendario, con i messaggi nella lingua scelta */
 export const calendarSchema = z
   .object({
-    name: z.string().trim().min(1, 'Inserisci un nome.'),
-    workDays: z.array(z.number()).min(1, 'Scegli almeno un giorno lavorativo.'),
-    shifts: z.array(z.object({ start: time, end: time })).min(1, 'Aggiungi almeno un turno.'),
+    name: z.string().trim().min(1, t('enterName')),
+    workDays: z.array(z.number()).min(1, t('chooseWorkDay')),
+    shifts: z.array(z.object({ start: time, end: time })).min(1, t('addOneShift')),
     holidays: z.array(
       z.object({
-        date: z.string().min(1, 'Scegli la data.'),
-        name: z.string().trim().min(1, 'Scrivi il nome della festività.'),
+        date: z.string().min(1, t('chooseDate')),
+        name: z.string().trim().min(1, t('holidayName')),
       }),
     ),
   })
   .superRefine((v, ctx) => {
+    const m = msg(configMessages)
     // Ogni turno finisce dopo l'inizio e non si sovrappone al precedente
     const order = v.shifts
       .map((s, i) => ({ ...s, i }))
@@ -28,13 +33,13 @@ export const calendarSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['shifts', s.i, 'end'],
-          message: 'La fine deve essere dopo l’inizio.',
+          message: m.endAfterStart,
         })
       } else if (k > 0 && toMinutes(s.start) < toMinutes(order[k - 1].end)) {
         ctx.addIssue({
           code: 'custom',
           path: ['shifts', s.i, 'start'],
-          message: `Si sovrappone al turno ${order[k - 1].start}–${order[k - 1].end}.`,
+          message: m.overlaps(order[k - 1].start, order[k - 1].end),
         })
       }
     })
@@ -44,7 +49,7 @@ export const calendarSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['holidays', i, 'date'],
-          message: 'Data già inserita.',
+          message: m.dateRepeated,
         })
       }
       seen.add(h.date)

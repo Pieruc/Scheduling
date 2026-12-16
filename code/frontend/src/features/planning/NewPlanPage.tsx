@@ -9,10 +9,16 @@ import { ErrorState } from '@/components/ErrorState'
 import { FormField } from '@/components/FormField'
 import { PageHeader } from '@/components/PageHeader'
 import { PipelineSteps, type Step } from '@/components/PipelineSteps'
+import { useMessages } from '@/i18n/core'
 import { InterpretationForm } from './components/InterpretationForm'
 import { useInterpretRequest } from './hooks'
+import { planningMessages } from './messages'
 import styles from './components/planning.module.css'
 
+/**
+ * L'esempio e il testo precompilato restano in italiano in tutte e due le lingue:
+ * il lettore delle richieste del backend per ora capisce solo l'italiano.
+ */
 const EXAMPLE =
   'Pianifica da domani a martedì le commesse C-101, C-102, C-103 e C-104. ' +
   'La C-101 va consegnata entro venerdì. La fresa 2 è ferma giovedì per manutenzione. ' +
@@ -34,6 +40,7 @@ export function NewPlanPage() {
   const fromOrders = (params.get('commesse') ?? '').split(',').filter(Boolean)
   const [text, setText] = useState(() => textFor(fromOrders))
   const interpret = useInterpretRequest()
+  const m = useMessages(planningMessages)
   const [result, setResult] = useState<{ text: string; data: Interpretation; n: number } | null>(
     null,
   )
@@ -64,39 +71,27 @@ export function NewPlanPage() {
   const steps: Step[] = [
     {
       label: '1 · LLM',
-      title: result ? 'Richiesta capita' : 'Leggo la richiesta',
+      title: result ? m.stepUnderstood : m.stepRead,
       state: result ? 'done' : interpret.isPending ? 'current' : 'todo',
     },
     {
-      label: '2 · Validazione',
-      title: !result
-        ? 'Controllo dei dati'
-        : unanswered > 0
-          ? `${unanswered} ${unanswered === 1 ? 'dato mancante' : 'dati mancanti'}`
-          : 'Dati completi',
+      label: m.stepValidation,
+      title: !result ? m.stepCheck : unanswered > 0 ? m.stepMissing(unanswered) : m.stepComplete,
       state: !result ? 'todo' : unanswered > 0 ? 'warn' : 'done',
     },
-    { label: '3 · M1', title: 'Stima delle durate', state: 'todo' },
-    { label: '4 · M2', title: 'Costruzione dei piani', state: 'todo' },
-    { label: '5 · Confronto', title: 'AI contro ATC ed EDD', state: 'todo' },
+    { label: '3 · M1', title: m.stepDurations, state: 'todo' },
+    { label: '4 · M2', title: m.stepBuild, state: 'todo' },
+    { label: m.stepCompare, title: m.stepCompareTitle, state: 'todo' },
   ]
 
   return (
     <>
-      <PageHeader
-        title="Nuova pianificazione"
-        subtitle="Descrivi cosa ti serve: il sistema lo traduce, controlla i dati e prepara 3 piani alternativi."
-      />
-      <PipelineSteps steps={steps} label="Fasi della pianificazione" />
+      <PageHeader title={m.title} subtitle={m.subtitle} />
+      <PipelineSteps steps={steps} label={m.phases} />
 
       <div className={`${styles.layout} ${result ? styles.twoColumns : ''}`}>
-        <Card title="La tua richiesta" className={result ? styles.stickyCard : undefined}>
-          <FormField
-            id="plan-text"
-            label="Scrivi come lo diresti a un collega"
-            error={textError}
-            hint="Commesse, periodo, scadenze, macchine ferme, cosa preferisci evitare."
-          >
+        <Card title={m.yourRequest} className={result ? styles.stickyCard : undefined}>
+          <FormField id="plan-text" label={m.requestLabel} error={textError} hint={m.requestHint}>
             {(aria) => (
               <InputTextarea
                 {...aria}
@@ -113,16 +108,16 @@ export function NewPlanPage() {
           )}
           <div className={styles.actions}>
             <Button
-              label={result ? 'Interpreta di nuovo' : 'Interpreta'}
+              label={result ? m.interpretAgain : m.interpret}
               icon="pi pi-sparkles"
               loading={interpret.isPending}
               disabled={!text.trim()}
               onClick={onInterpret}
             />
-            {!text && <Button label="Usa un esempio" outlined onClick={() => setText(EXAMPLE)} />}
+            {!text && <Button label={m.useExample} outlined onClick={() => setText(EXAMPLE)} />}
             {text && !interpret.isPending && (
               <Button
-                label="Cancella"
+                label={m.clear}
                 outlined
                 onClick={() => {
                   setText('')
@@ -134,31 +129,29 @@ export function NewPlanPage() {
           </div>
           {result && text !== result.text && (
             <p className={styles.note} role="status">
-              Hai cambiato il testo: premi “Interpreta di nuovo” per aggiornare i dati a destra.
+              {m.textChanged}
             </p>
           )}
         </Card>
 
         {!result && (
-          <Card title="Cosa riceverai" className={styles.preview}>
-            <p className={styles.muted}>
-              Tre piani che rispettano tutti i vincoli, con compromessi diversi tra tempo e costo:
-            </p>
+          <Card title={m.whatYouGet} className={styles.preview}>
+            <p className={styles.muted}>{m.whatYouGetIntro}</p>
             <ul className={styles.variants}>
               <li>
-                <strong>A · Economico</strong>: il più lento, costo minimo, niente straordinari.
+                <strong>{m.variantA}</strong>
+                {m.variantAText}
               </li>
               <li>
-                <strong>B · Bilanciato</strong>: il compromesso guidato dai pesi che scegli.
+                <strong>{m.variantB}</strong>
+                {m.variantBText}
               </li>
               <li>
-                <strong>C · Veloce</strong>: chiude prima, ma usa straordinari e costa di più.
+                <strong>{m.variantC}</strong>
+                {m.variantCText}
               </li>
             </ul>
-            <p className={styles.muted}>
-              Ogni richiesta viene confrontata anche con le regole classiche ATC ed EDD, per vedere
-              quanto aggiunge l’AI. Nessun piano viene applicato finché non lo approvi.
-            </p>
+            <p className={styles.muted}>{m.whatYouGetOutro}</p>
           </Card>
         )}
 

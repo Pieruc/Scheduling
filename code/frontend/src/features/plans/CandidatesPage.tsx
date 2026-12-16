@@ -11,19 +11,22 @@ import { StatusTag } from '@/components/StatusTag'
 import { solverLabel, VARIANT_LABEL } from '@/lib/labels'
 import { BaselineComparison } from './components/BaselineComparison'
 import { PlanCard } from './components/PlanCard'
+import { intlLocale, msg, useMessages } from '@/i18n/core'
 import { usePlanRequest } from './hooks'
+import { plansMessages } from './messages'
 import { eventText, failureReasons } from './requestText'
 import styles from './components/plans.module.css'
 
 const ORDER: PlanRequestStage[] = ['VALIDATION', 'CONTEXT', 'POLICY', 'BASELINES']
-const STAGE_TEXT: Record<PlanRequestStage, string> = {
-  VALIDATION: 'Controllo i dati delle commesse',
-  CONTEXT: 'Stimo le durate mancanti (M1)',
-  POLICY: 'Costruisco i 3 piani (M2)',
-  BASELINES: 'Confronto con le regole ATC ed EDD',
-}
+const STAGE_TEXT = {
+  VALIDATION: 'stageValidation',
+  CONTEXT: 'stageContext',
+  POLICY: 'stagePolicy',
+  BASELINES: 'stageBaselines',
+} as const satisfies Record<PlanRequestStage, string>
 
 function steps(request: PlanRequest): Step[] {
+  const m = msg(plansMessages)
   const done = request.status === 'COMPLETED'
   const current = request.stage ? ORDER.indexOf(request.stage) : -1
   const state = (i: number): StepState =>
@@ -37,11 +40,11 @@ function steps(request: PlanRequest): Step[] {
             ? 'current'
             : 'todo'
   return [
-    { label: '1 · LLM', title: 'Richiesta capita', state: 'done' },
-    { label: '2 · Validazione', title: 'Dati completi', state: state(0) },
-    { label: '3 · M1', title: 'Stima delle durate', state: state(1) },
-    { label: '4 · M2', title: 'Costruzione dei piani', state: state(2) },
-    { label: '5 · Confronto', title: 'AI contro ATC ed EDD', state: state(3) },
+    { label: '1 · LLM', title: m.stepUnderstood, state: 'done' },
+    { label: m.stepValidation, title: m.stepComplete, state: state(0) },
+    { label: '3 · M1', title: m.stepDurations, state: state(1) },
+    { label: '4 · M2', title: m.stepBuild, state: state(2) },
+    { label: m.stepCompare, title: m.stepCompareTitle, state: state(3) },
   ]
 }
 
@@ -50,10 +53,11 @@ export function CandidatesPage() {
   const { requestId } = useParams()
   const { data: request, isPending, isError, error, refetch } = usePlanRequest(requestId)
   const resources = useResources()
+  const m = useMessages(plansMessages)
 
   const crumb = (
-    <nav aria-label="Percorso" className={styles.crumb}>
-      <Link to="/piani">Piani</Link> › Richiesta {requestId}
+    <nav aria-label={m.breadcrumb} className={styles.crumb}>
+      <Link to="/piani">{m.title}</Link> › {m.request(requestId ?? '')}
     </nav>
   )
 
@@ -61,7 +65,7 @@ export function CandidatesPage() {
     return (
       <>
         {crumb}
-        <PageHeader title="Confronto dei piani" />
+        <PageHeader title={m.compareTitle} />
         <Skeleton height="420px" />
       </>
     )
@@ -70,7 +74,7 @@ export function CandidatesPage() {
     return (
       <>
         {crumb}
-        <PageHeader title="Confronto dei piani" />
+        <PageHeader title={m.compareTitle} />
         <ErrorState error={error} onRetry={() => refetch()} />
       </>
     )
@@ -87,26 +91,29 @@ export function CandidatesPage() {
       <PageHeader
         title={
           approved
-            ? `Piano approvato: ${approved}`
+            ? m.approvedTitle(approved)
             : request.status === 'COMPLETED'
-              ? `${request.plans.length} piani pronti: scegli tu`
+              ? m.readyTitle(request.plans.length)
               : request.status === 'FAILED'
-                ? 'Pianificazione non riuscita'
-                : 'Sto preparando i piani…'
+                ? m.failedTitle
+                : m.preparingTitle
         }
         subtitle={
           approvedPlan
-            ? 'La scelta è fatta: il piano approvato è quello in esecuzione.'
+            ? m.approvedSubtitle
             : request.status === 'COMPLETED'
-              ? 'Tutti rispettano i vincoli. Cambia il compromesso tra tempo e costo.'
+              ? m.readySubtitle
               : request.status === 'FAILED'
-                ? 'Con questi dati nessun piano rispetta tutti i vincoli.'
-                : `${request.label} · ci vogliono pochi secondi.`
+                ? m.failedSubtitle
+                : m.preparingSubtitle(request.label)
         }
         actions={
           request.status === 'COMPLETED' && policyPlan ? (
             <StatusTag
-              label={`Generati in ${String(request.elapsedSeconds ?? '').replace('.', ',')} s · ${solverLabel(policyPlan.solver, policyPlan.modelVersion)}`}
+              label={m.generatedIn(
+                (request.elapsedSeconds ?? 0).toLocaleString(intlLocale()),
+                solverLabel(policyPlan.solver, policyPlan.modelVersion),
+              )}
               tone="blue"
             />
           ) : undefined
@@ -115,24 +122,20 @@ export function CandidatesPage() {
 
       {request.rescheduleOf && (
         <p className={styles.rescheduleNote}>
-          <i className="pi pi-refresh" aria-hidden="true" /> Ripianificazione di{' '}
-          <Link to={`/piani/${request.rescheduleOf}`}>{request.rescheduleOf}</Link> dopo il{' '}
+          <i className="pi pi-refresh" aria-hidden="true" /> {m.rescheduleOf}{' '}
+          <Link to={`/piani/${request.rescheduleOf}`}>{request.rescheduleOf}</Link> {m.after}{' '}
           {eventText(request, resources.data)}.{' '}
-          {request.status === 'FAILED'
-            ? 'Il piano attuale resta in esecuzione.'
-            : 'Approvando uno di questi piani, prende il posto di quello in esecuzione.'}
+          {request.status === 'FAILED' ? m.failedKeeps : m.approveReplaces}
         </p>
       )}
 
-      {request.status !== 'COMPLETED' && (
-        <PipelineSteps steps={steps(request)} label="Fasi della pianificazione" />
-      )}
+      {request.status !== 'COMPLETED' && <PipelineSteps steps={steps(request)} label={m.phases} />}
       {/* Annuncia ai lettori di schermo la fase in corso e la fine del calcolo */}
       <p className="visually-hidden" role="status" aria-live="polite">
         {request.status === 'PENDING' && request.stage
-          ? STAGE_TEXT[request.stage]
+          ? m[STAGE_TEXT[request.stage]]
           : request.status === 'COMPLETED'
-            ? 'I piani sono pronti.'
+            ? m.ready
             : ''}
       </p>
 
@@ -171,32 +174,27 @@ export function CandidatesPage() {
 function FailureCard({ request }: { request: PlanRequest }) {
   const { causes, notes } = failureReasons(request.error)
   const openEnded = request.event?.type === 'RESOURCE_DOWN' && !request.event.to
+  const m = useMessages(plansMessages)
   return (
-    <Card title="Perché non ci sono piani">
+    <Card title={m.whyNoPlans}>
       <ul className={styles.reasons} role="alert">
         {causes.map((c) => (
           <li key={c}>{c}</li>
         ))}
       </ul>
-      {openEnded && (
-        <p className={styles.muted}>
-          La macchina è ferma fino a nuovo avviso: le attività che possono farle solo lei non
-          trovano posto. Indica quando torna disponibile, oppure aggiungi un’alternativa
-          all’attività nella commessa.
-        </p>
-      )}
-      {notes.length > 0 && <p className={styles.muted}>Inoltre: {notes.join('; ')}.</p>}
+      {openEnded && <p className={styles.muted}>{m.openEnded}</p>}
+      {notes.length > 0 && <p className={styles.muted}>{m.also(notes.join('; '))}</p>}
       <p className={styles.muted}>
         {request.rescheduleOf ? (
           <Link
             to={`/piani/${request.rescheduleOf}/ripianifica`}
             state={{ retry: request.event } satisfies RescheduleRetryState}
           >
-            Cambia i dati della ripianificazione
+            {m.changeReschedule}
           </Link>
         ) : (
           <>
-            Puoi riprovare da <Link to="/pianifica">Nuova pianificazione</Link>.
+            {m.retryFrom} <Link to="/pianifica">{m.newPlan}</Link>.
           </>
         )}
       </p>

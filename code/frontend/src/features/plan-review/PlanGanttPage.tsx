@@ -22,29 +22,33 @@ import { solverLabel, VARIANT_INFO, VARIANT_LABEL, type Tone } from '@/lib/label
 import { applyChange, makespan, moveProblem, totalTardiness } from '@/lib/schedule'
 import { ActivityPanel } from './components/ActivityPanel'
 import { GanttChart } from './components/GanttChart'
+import { common } from '@/i18n/common'
+import { msg, useMessages } from '@/i18n/core'
 import { useDecision, usePlanGantt } from './hooks'
+import { reviewMessages } from './messages'
 import ganttStyles from './components/gantt.module.css'
 import styles from './components/review.module.css'
 
-const STATUS: Record<GanttView['status'], { label: string; tone: Tone }> = {
-  PENDING: { label: 'In elaborazione', tone: 'grey' },
-  PROPOSED: { label: 'Da valutare', tone: 'blue' },
-  APPROVED: { label: 'Approvato', tone: 'green' },
-  REJECTED: { label: 'Rifiutato', tone: 'red' },
-  SUPERSEDED: { label: 'Sostituito', tone: 'grey' },
-  FAILED: { label: 'Fallito', tone: 'red' },
-}
+const STATUS = {
+  PENDING: { label: 'statusPending', tone: 'grey' },
+  PROPOSED: { label: 'statusProposed', tone: 'blue' },
+  APPROVED: { label: 'statusApproved', tone: 'green' },
+  REJECTED: { label: 'statusRejected', tone: 'red' },
+  SUPERSEDED: { label: 'statusSuperseded', tone: 'grey' },
+  FAILED: { label: 'statusFailed', tone: 'red' },
+} as const satisfies Record<GanttView['status'], { label: string; tone: Tone }>
 
 /** Mockup v2, schermata 5: /piani/:planId */
 export function PlanGanttPage() {
   const { planId } = useParams()
   const gantt = usePlanGantt(planId)
+  const m = useMessages(reviewMessages)
 
   if (gantt.isPending) return <Skeleton height="520px" />
   if (gantt.isError) {
     return (
       <>
-        <PageHeader title="Piano" />
+        <PageHeader title={m.plan} />
         <ErrorState error={gantt.error} onRetry={() => gantt.refetch()} />
       </>
     )
@@ -55,6 +59,8 @@ export function PlanGanttPage() {
 
 function Review({ view }: { view: GanttView }) {
   const canPlan = useCan('plan')
+  const m = useMessages(reviewMessages)
+  const c = useMessages(common)
   // Se c'è una segnalazione aperta su questo piano, "Ripianifica" parte da quella
   const { data: alerts } = useAlerts()
   const openIncident = alerts?.find(
@@ -76,8 +82,8 @@ function Review({ view }: { view: GanttView }) {
   const editable = view.status === 'PROPOSED'
   const dirty = changes.size > 0
   const variant = view.variant ?? 'BALANCED'
-  const title = `Piano ${VARIANT_INFO[variant].letter} · ${VARIANT_LABEL[variant]}`
-  const status = STATUS[view.status]
+  const title = m.title(VARIANT_INFO[variant].letter, VARIANT_LABEL[variant])
+  const status = { label: m[STATUS[view.status].label], tone: STATUS[view.status].tone }
 
   // Un colore per commessa, nello stesso ordine in tutto il piano
   const orderIds = useMemo(() => [...new Set(view.bars.map((b) => b.orderId))], [view.bars])
@@ -91,7 +97,7 @@ function Review({ view }: { view: GanttView }) {
     }
     setBars((current) => applyChange(current, change))
     setChanges((current) => new Map(current).set(change.activityId, change))
-    setMessage({ text: 'Spostamento applicato. Durata e ritardo sono ricalcolati.', error: false })
+    setMessage({ text: msg(reviewMessages).moveApplied, error: false })
     return null
   }
 
@@ -107,28 +113,30 @@ function Review({ view }: { view: GanttView }) {
       const onReason = error.errors.find((e) => e.path === 'reason')
       if (onReason) return setReasonError(onReason.message)
     }
-    toast.error('Operazione non riuscita', errorMessage(error))
+    toast.error(msg(reviewMessages).operationFailed, errorMessage(error))
   }
 
   const needReason = () => {
     if (reason.trim()) return false
-    setReasonError('Scrivi il motivo: finisce nell’audit.')
+    setReasonError(m.reasonRequired)
     document.getElementById('decision-reason')?.focus()
     return true
   }
 
   const approve = () =>
     confirmDialog({
-      header: `Approvare il ${title}?`,
-      message:
-        'Diventa il piano in esecuzione. Le altre alternative della stessa richiesta vengono scartate.',
+      header: m.approveTitle(title),
+      message: m.approveText,
       icon: 'pi pi-check-circle',
-      acceptLabel: 'Approva',
-      rejectLabel: 'Annulla',
+      acceptLabel: m.approve,
+      rejectLabel: c.cancel,
       accept: () =>
         decision.mutate(
           { decision: 'APPROVE' },
-          { onSuccess: () => toast.success('Piano approvato', title), onError: handleError },
+          {
+            onSuccess: () => toast.success(msg(reviewMessages).approved, title),
+            onError: handleError,
+          },
         ),
     })
 
@@ -138,7 +146,10 @@ function Review({ view }: { view: GanttView }) {
       { decision: 'MODIFY', reason, changes: [...changes.values()] },
       {
         onSuccess: ({ planId }) => {
-          toast.success('Nuova versione creata', `${planId}: ora puoi approvarla.`)
+          toast.success(
+            msg(reviewMessages).versionCreated,
+            msg(reviewMessages).versionCreatedText(planId),
+          )
           leaving.current = true
           navigate(`/piani/${planId}`, { replace: true })
         },
@@ -150,17 +161,20 @@ function Review({ view }: { view: GanttView }) {
   const reject = () => {
     if (needReason()) return
     confirmDialog({
-      header: `Rifiutare il ${title}?`,
-      message: 'Il piano non verrà usato. Il motivo resta nell’audit.',
+      header: m.rejectTitle(title),
+      message: m.rejectText,
       icon: 'pi pi-times-circle',
-      acceptLabel: 'Rifiuta',
-      rejectLabel: 'Annulla',
+      acceptLabel: m.reject,
+      rejectLabel: c.cancel,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: () =>
         decision.mutate(
           { decision: 'REJECT', reason },
-          { onSuccess: () => toast.success('Piano rifiutato', title), onError: handleError },
+          {
+            onSuccess: () => toast.success(msg(reviewMessages).rejected, title),
+            onError: handleError,
+          },
         ),
     })
   }
@@ -173,18 +187,18 @@ function Review({ view }: { view: GanttView }) {
   useEffect(() => {
     if (blocker.state !== 'blocked') return
     confirmDialog({
-      header: 'Uscire senza salvare?',
-      message: 'Gli spostamenti fatti su questo piano andranno persi.',
+      header: m.leaveTitle,
+      message: m.leaveText,
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Esci senza salvare',
-      rejectLabel: 'Resta qui',
+      acceptLabel: m.leave,
+      rejectLabel: m.stay,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: () => blocker.proceed(),
       reject: () => blocker.reset(),
       onHide: () => blocker.state === 'blocked' && blocker.reset(),
     })
-  }, [blocker])
+  }, [blocker, m])
   useEffect(() => {
     if (!dirty) return
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -194,13 +208,13 @@ function Review({ view }: { view: GanttView }) {
 
   const span = makespan(bars)
   const tardiness = totalTardiness(view, bars)
-  const recalculated = dirty ? ' · ricalcolato' : ''
+  const recalculated = dirty ? m.recalculated : ''
 
   return (
     <>
-      <nav aria-label="Percorso" className={styles.crumb}>
-        <Link to="/piani">Piani</Link> ›{' '}
-        <Link to={`/piani/richieste/${view.requestId}`}>Richiesta {view.requestId}</Link> ›{' '}
+      <nav aria-label={m.breadcrumb} className={styles.crumb}>
+        <Link to="/piani">{m.plans}</Link> ›{' '}
+        <Link to={`/piani/richieste/${view.requestId}`}>{m.request(view.requestId)}</Link> ›{' '}
         {view.planId}
       </nav>
       <PageHeader
@@ -215,7 +229,7 @@ function Review({ view }: { view: GanttView }) {
                 className={`p-button p-button-outlined ${styles.rescheduleLink}`}
               >
                 <i className="pi pi-refresh" aria-hidden="true" />
-                Ripianifica
+                {m.reschedule}
               </Link>
             )}
           </>
@@ -223,33 +237,29 @@ function Review({ view }: { view: GanttView }) {
       />
       <div className={styles.tags}>
         <StatusTag
-          label={`Generato da ${solverLabel(view.solver, view.modelVersion)}${view.confidence ? ` · confidenza ${formatPercent(view.confidence)}` : ''}`}
+          label={`${m.generatedBy(solverLabel(view.solver, view.modelVersion))}${view.confidence ? m.confidence(formatPercent(view.confidence)) : ''}`}
           tone="blue"
         />
         {view.manualChanges + changes.size > 0 && (
-          <StatusTag
-            label={`${view.manualChanges + changes.size} ${view.manualChanges + changes.size === 1 ? 'modifica manuale' : 'modifiche manuali'}`}
-            tone="amber"
-          />
+          <StatusTag label={m.manualChanges(view.manualChanges + changes.size)} tone="amber" />
         )}
       </div>
 
-      <section aria-label="Indicatori del piano" className={styles.kpis}>
-        <KpiCard label={`Durata totale${recalculated}`} value={formatWorkDuration(span)} />
+      <section aria-label={m.indicators} className={styles.kpis}>
+        <KpiCard label={`${m.totalDuration}${recalculated}`} value={formatWorkDuration(span)} />
         <KpiCard
-          label={`Ritardo totale${recalculated}`}
+          label={`${m.totalDelay}${recalculated}`}
           value={formatHours(tardiness)}
-          note={tardiness > 0 ? 'oltre le scadenze' : 'tutte nei tempi'}
+          note={tardiness > 0 ? m.pastDue : m.onTime}
           noteTone={tardiness > 0 ? 'bad' : 'good'}
         />
-        <KpiCard label="Straordinari" value={formatHours(view.kpis.overtimeMin)} />
-        <KpiCard label="Costo stimato" value={formatEuro(view.kpis.estimatedCost)} />
+        <KpiCard label={m.overtime} value={formatHours(view.kpis.overtimeMin)} />
+        <KpiCard label={m.estimatedCost} value={formatEuro(view.kpis.estimatedCost)} />
       </section>
 
       {!editable && (
         <p className={styles.readOnly} role="note">
-          <i className="pi pi-lock" aria-hidden="true" /> Questo piano è{' '}
-          {status.label.toLowerCase()}: si può consultare ma non modificare.
+          <i className="pi pi-lock" aria-hidden="true" /> {m.readOnly(status.label.toLowerCase())}
         </p>
       )}
 
@@ -258,9 +268,9 @@ function Review({ view }: { view: GanttView }) {
           className={`${styles.message} ${message.error ? styles.messageError : styles.messageOk}`}
           role={message.error ? 'alert' : 'status'}
         >
-          {message.error && <strong>Spostamento non valido. </strong>}
+          {message.error && <strong>{m.invalidMove}</strong>}
           {message.text}
-          {message.error && ' La barra è tornata al suo posto.'}
+          {message.error && m.barBack}
         </p>
       )}
 
@@ -270,12 +280,12 @@ function Review({ view }: { view: GanttView }) {
             <SelectButton
               value={zoom}
               options={[
-                { value: 'detail', label: 'Dettaglio' },
-                { value: 'fit', label: 'Tutto il periodo' },
+                { value: 'detail', label: m.detail },
+                { value: 'fit', label: m.wholePeriod },
               ]}
               onChange={(e) => e.value && setZoom(e.value)}
               allowEmpty={false}
-              aria-label="Zoom del Gantt"
+              aria-label={m.zoom}
             />
           </div>
           <GanttChart
@@ -288,7 +298,7 @@ function Review({ view }: { view: GanttView }) {
             onSelect={setSelectedId}
             onMove={onMove}
           />
-          <ul className={ganttStyles.legend} aria-label="Legenda">
+          <ul className={ganttStyles.legend} aria-label={m.legend}>
             {orderIds.map((id) => (
               <li key={id}>
                 <span className={ganttStyles.swatch} style={{ background: colorOf(id) }} />
@@ -297,13 +307,13 @@ function Review({ view }: { view: GanttView }) {
             ))}
             <li>
               <span className={`${ganttStyles.swatch} ${ganttStyles.swatchBlocked}`} />
-              Non disponibile
+              {m.unavailable}
             </li>
             <li>
               <span className={`${ganttStyles.swatch} ${ganttStyles.swatchEstimated}`} />
-              Durata stimata dall’AI
+              {m.aiDuration}
             </li>
-            {editable && <li>Trascina una barra per spostarla o cambiarle risorsa</li>}
+            {editable && <li>{m.dragHint}</li>}
           </ul>
         </Card>
 
@@ -316,11 +326,11 @@ function Review({ view }: { view: GanttView }) {
           />
 
           {editable && (
-            <Card title="Decisione">
+            <Card title={m.decision}>
               <FormField
                 id="decision-reason"
-                label={dirty ? 'Motivo delle modifiche' : 'Motivo (per rifiutare)'}
-                hint="Obbligatorio per modificare o rifiutare: finisce nell’audit."
+                label={dirty ? m.reasonChanges : m.reasonReject}
+                hint={m.reasonHint}
                 error={reasonError}
               >
                 {(aria) => (
@@ -340,14 +350,14 @@ function Review({ view }: { view: GanttView }) {
               <div className={styles.decisionButtons}>
                 {dirty ? (
                   <Button
-                    label="Salva come nuova versione"
+                    label={m.saveVersion}
                     icon="pi pi-save"
                     loading={decision.isPending}
                     onClick={saveVersion}
                   />
                 ) : (
                   <Button
-                    label="Approva"
+                    label={m.approve}
                     icon="pi pi-check"
                     severity="success"
                     loading={decision.isPending}
@@ -355,13 +365,13 @@ function Review({ view }: { view: GanttView }) {
                   />
                 )}
                 <Button
-                  label="Rifiuta"
+                  label={m.reject}
                   severity="danger"
                   outlined
                   disabled={decision.isPending}
                   onClick={reject}
                 />
-                {dirty && <Button label="Annulla modifiche" text onClick={resetChanges} />}
+                {dirty && <Button label={m.discardChanges} text onClick={resetChanges} />}
               </div>
             </Card>
           )}

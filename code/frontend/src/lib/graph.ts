@@ -1,3 +1,5 @@
+import { defineMessages, msg } from '@/i18n/core'
+
 /** Funzioni pure sul grafo delle precedenze (attività = nodi, precedenze = archi from -> to). */
 
 type Arc = { from: string; to: string }
@@ -27,10 +29,24 @@ function reaches(arcs: Arc[], start: string, target: string): boolean {
  * Perché non si può aggiungere l'arco from -> to, oppure null se si può.
  * Un arco che chiude un ciclo renderebbe il piano impossibile (A dopo B dopo A).
  */
+const messages = defineMessages(
+  {
+    self: 'An activity cannot precede itself.',
+    exists: 'This precedence already exists.',
+    cycle: 'This precedence would create a cycle.',
+  },
+  {
+    self: 'Un’attività non può precedere sé stessa.',
+    exists: 'Questa precedenza esiste già.',
+    cycle: 'Questa precedenza creerebbe un ciclo.',
+  },
+)
+
 export function arcProblem(arcs: Arc[], from: string, to: string): string | null {
-  if (from === to) return 'Un’attività non può precedere sé stessa.'
-  if (arcs.some((a) => a.from === from && a.to === to)) return 'Questa precedenza esiste già.'
-  if (reaches(arcs, to, from)) return 'Questa precedenza creerebbe un ciclo.'
+  const m = msg(messages)
+  if (from === to) return m.self
+  if (arcs.some((a) => a.from === from && a.to === to)) return m.exists
+  if (reaches(arcs, to, from)) return m.cycle
   return null
 }
 

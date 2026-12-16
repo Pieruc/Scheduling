@@ -1,3 +1,4 @@
+import { localized, useLang } from '@/i18n/core'
 import styles from './PipelineSteps.module.css'
 
 export type StepState = 'done' | 'current' | 'warn' | 'todo'
@@ -17,15 +18,14 @@ const ICON: Record<StepState, string> = {
   todo: 'pi pi-circle',
 }
 
-const STATE_TEXT: Record<StepState, string> = {
-  done: 'fatto',
-  current: 'in corso',
-  warn: 'da completare',
-  todo: 'da fare',
-}
+const STATE_TEXT = localized<StepState, string>({
+  en: { done: 'done', current: 'in progress', warn: 'to complete', todo: 'to do' },
+  it: { done: 'fatto', current: 'in corso', warn: 'da completare', todo: 'da fare' },
+})
 
 /** Le fasi della pianificazione: LLM, validazione, M1, M2, confronto. Colore + icona + testo. */
 export function PipelineSteps({ steps, label }: { steps: Step[]; label: string }) {
+  useLang()
   return (
     <ol className={styles.steps} aria-label={label}>
       {steps.map((s) => (

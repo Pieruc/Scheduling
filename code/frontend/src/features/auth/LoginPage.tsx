@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { ApiError, errorMessage } from '@/api/errors'
 import { FormField } from '@/components/FormField'
 import { Logo } from '@/components/Logo'
+import { defineMessages, msg, useMessages } from '@/i18n/core'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { isMocked } from '@/lib/mockMode'
 import { useAuth } from './authContext'
 import { can, homeOf } from './permissions'
@@ -29,12 +31,50 @@ const devCredentials = (username: string, password: string) =>
     ? { username: username || 'pianificatore', password: password || 'demo' }
     : { username, password }
 
+const messages = defineMessages(
+  {
+    usernameRequired: 'Enter your username.',
+    passwordRequired: 'Enter your password.',
+    wrongCredentials: 'Wrong username or password.',
+    title: 'Sign in',
+    subtitle: 'AI-assisted production scheduling',
+    username: 'Username',
+    password: 'Password',
+    noAccount: 'No account yet?',
+    register: 'Register',
+    noAccountRest: ': an administrator will approve the request and assign your role.',
+    testAccounts: 'Test accounts:',
+    testPassword: 'password',
+    testHint:
+      'In development you can leave the password empty, or both fields to sign in as planner.',
+  },
+  {
+    usernameRequired: 'Inserisci il nome utente.',
+    passwordRequired: 'Inserisci la password.',
+    wrongCredentials: 'Nome utente o password errati.',
+    title: 'Accedi',
+    subtitle: 'Pianificazione della produzione assistita da AI',
+    username: 'Nome utente',
+    password: 'Password',
+    noAccount: 'Non hai un account?',
+    register: 'Registrati',
+    noAccountRest: ': un amministratore approverà la richiesta e ti assegnerà il ruolo.',
+    testAccounts: 'Account di prova:',
+    testPassword: 'password',
+    testHint:
+      'In sviluppo puoi lasciare vuota la password, o tutti e due i campi per entrare come pianificatore.',
+  },
+)
+
 const schema =
   MOCK_AUTH || DEV
     ? z.object({ username: z.string().trim(), password: z.string() })
     : z.object({
-        username: z.string().trim().min(1, 'Inserisci il nome utente.'),
-        password: z.string().min(1, 'Inserisci la password.'),
+        username: z
+          .string()
+          .trim()
+          .min(1, { error: () => msg(messages).usernameRequired }),
+        password: z.string().min(1, { error: () => msg(messages).passwordRequired }),
       })
 type Values = z.infer<typeof schema>
 
@@ -42,13 +82,8 @@ type Values = z.infer<typeof schema>
 function loginFailure(error: unknown) {
   if (error instanceof ApiError) {
     const code = error.errors[0]?.code
-    if (code === 'ACCOUNT_PENDING') {
-      return 'Il tuo account aspetta ancora l’approvazione di un amministratore.'
-    }
-    if (code === 'ACCOUNT_DISABLED') {
-      return 'Il tuo account è stato disattivato. Chiedi a un amministratore di riattivarlo.'
-    }
-    if (error.status === 401) return 'Nome utente o password errati.'
+    if (code === 'ACCOUNT_PENDING' || code === 'ACCOUNT_DISABLED') return errorMessage(error)
+    if (error.status === 401) return msg(messages).wrongCredentials
   }
   return errorMessage(error)
 }
@@ -58,6 +93,7 @@ export function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const m = useMessages(messages)
   const from = (location.state as { from?: Location } | null)?.from
   const [failure, setFailure] = useState<string | null>(null)
   const {
@@ -96,16 +132,17 @@ export function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <title>Accedi · FlowSync</title>
+      <title>{`${m.title} · FlowSync`}</title>
+      <LanguageSwitch className={styles.language} />
       <main className={styles.card}>
         <Logo />
         <div>
-          <h1 className={styles.title}>Accedi</h1>
-          <p className={styles.subtitle}>Pianificazione della produzione assistita da AI</p>
+          <h1 className={styles.title}>{m.title}</h1>
+          <p className={styles.subtitle}>{m.subtitle}</p>
         </div>
 
         <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-          <FormField id="login-username" label="Nome utente" error={errors.username?.message}>
+          <FormField id="login-username" label={m.username} error={errors.username?.message}>
             {(aria) => (
               <InputText
                 {...aria}
@@ -117,7 +154,7 @@ export function LoginPage() {
               />
             )}
           </FormField>
-          <FormField id="login-password" label="Password" error={errors.password?.message}>
+          <FormField id="login-password" label={m.password} error={errors.password?.message}>
             {(aria) => (
               <Controller
                 control={control}
@@ -148,19 +185,18 @@ export function LoginPage() {
             </p>
           )}
 
-          <Button type="submit" label="Accedi" loading={isSubmitting} className={styles.submit} />
+          <Button type="submit" label={m.title} loading={isSubmitting} className={styles.submit} />
         </form>
 
         <p className={styles.footnote}>
-          Non hai un account? <Link to="/registrazione">Registrati</Link>: un amministratore
-          approverà la richiesta e ti assegnerà il ruolo.
+          {m.noAccount} <Link to="/registrazione">{m.register}</Link>
+          {m.noAccountRest}
         </p>
 
         {DEV && (
           <p className={styles.demo}>
-            Account di prova: <strong>pianificatore</strong>, <strong>operatore</strong>,{' '}
-            <strong>amministratore</strong>, password <strong>demo</strong>. In sviluppo puoi
-            lasciare vuota la password, o tutti e due i campi per entrare come pianificatore.
+            {m.testAccounts} <strong>pianificatore</strong>, <strong>operatore</strong>,{' '}
+            <strong>amministratore</strong>, {m.testPassword} <strong>demo</strong>. {m.testHint}
           </p>
         )}
       </main>

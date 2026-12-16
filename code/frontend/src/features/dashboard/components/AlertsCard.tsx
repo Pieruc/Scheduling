@@ -6,6 +6,8 @@ import { ErrorState } from '@/components/ErrorState'
 import { rescheduleHref } from '@/features/plan-review/rescheduleLink'
 import { formatDateTime } from '@/lib/format'
 import { useAlerts } from '../hooks'
+import { useMessages } from '@/i18n/core'
+import { dashboardMessages } from '../messages'
 import styles from './dashboard.module.css'
 
 const TONE: Record<AlertType, string> = {
@@ -26,12 +28,13 @@ function alertHref(alert: Alert) {
 
 export function AlertsCard() {
   const { data, isPending, isError, error, refetch } = useAlerts()
+  const m = useMessages(dashboardMessages)
 
   return (
-    <Card title="Avvisi" className={styles.half}>
+    <Card title={m.alerts} className={styles.half}>
       {isPending && [0, 1, 2].map((i) => <Skeleton key={i} height="58px" />)}
       {isError && <ErrorState error={error} onRetry={() => refetch()} />}
-      {data?.length === 0 && <p className={styles.empty}>Nessun avviso aperto.</p>}
+      {data?.length === 0 && <p className={styles.empty}>{m.noAlerts}</p>}
       {data?.map((alert) => {
         const href = alertHref(alert)
         return (

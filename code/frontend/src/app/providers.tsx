@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import type { ReactNode } from 'react'
-import { PrimeReactProvider } from 'primereact/api'
+import { useContext, useEffect, type ReactNode } from 'react'
+import { PrimeReactContext, PrimeReactProvider } from 'primereact/api'
 import { ConfirmDialog } from 'primereact/confirmdialog'
 import { ApiError } from '@/api/errors'
-import { setupItalianLocale } from '@/app/locale'
+import { setupLocales } from '@/app/locale'
+import { useLang } from '@/i18n/core'
 import { ToastProvider } from '@/app/toast/ToastProvider'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 
-setupItalianLocale()
+setupLocales()
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,10 +25,22 @@ const queryClient = new QueryClient({
   },
 })
 
+/** PrimeReact legge la lingua solo al primo avvio: qui la riallineiamo a ogni cambio. */
+function PrimeLocaleSync() {
+  const lang = useLang()
+  const prime = useContext(PrimeReactContext)
+  useEffect(() => {
+    prime?.setLocale?.(lang)
+  }, [prime, lang])
+  return null
+}
+
 /** Provider globali dell'app: componenti, dati, sessione e notifiche. */
 export function Providers({ children }: { children: ReactNode }) {
+  const lang = useLang()
   return (
-    <PrimeReactProvider value={{ ripple: true, locale: 'it' }}>
+    <PrimeReactProvider value={{ ripple: true, locale: lang }}>
+      <PrimeLocaleSync />
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>

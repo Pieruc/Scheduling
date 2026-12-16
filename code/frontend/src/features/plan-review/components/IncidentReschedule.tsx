@@ -19,30 +19,29 @@ import { StatusTag } from '@/components/StatusTag'
 import { usePlanRequest } from '@/features/plans/hooks'
 import { formatDateTime, formatHours } from '@/lib/format'
 import { workRange, workTime } from '@/lib/schedule'
+import { msg, useMessages } from '@/i18n/core'
 import { useReschedule } from '../hooks'
+import { rescheduleMessages } from '../rescheduleMessages'
 import styles from './reschedule.module.css'
 
 const DEFAULT_WEIGHTS: ObjectiveWeights = { punctuality: 8, overtime: 4, setup: 4 }
 
-const WEIGHTS: { key: keyof ObjectiveWeights; label: string }[] = [
-  { key: 'punctuality', label: 'Rispettare le scadenze' },
-  { key: 'overtime', label: 'Evitare gli straordinari' },
-  { key: 'setup', label: 'Ridurre i cambi di setup' },
-]
-
-const SCOPES = [
-  { value: 'MINIMAL', label: 'Cambia il meno possibile' },
-  { value: 'FULL', label: 'Riottimizza tutto' },
-]
+const WEIGHTS = [
+  { key: 'punctuality', label: 'keepDue' },
+  { key: 'overtime', label: 'avoidOvertime' },
+  { key: 'setup', label: 'reduceSetup' },
+] as const satisfies { key: keyof ObjectiveWeights; label: string }[]
 
 /** Il problema in poche parole: "Saldatrice S2 ferma", "C-102 in ritardo di 2 h" */
 function problemTitle(event: RescheduleEvent, view: GanttView) {
   if (event.type === 'RESOURCE_DOWN') {
     const name = view.resources.find((r) => r.id === event.resourceId)?.name ?? event.resourceId
-    return `${name} ferma`
+    return msg(rescheduleMessages).isDown(name)
   }
-  if (event.type === 'DELAY') return `${event.orderId} in ritardo di ${formatHours(event.delayMin)}`
-  return `${event.orderId} diventata urgente`
+  if (event.type === 'DELAY') {
+    return msg(rescheduleMessages).lateBy(event.orderId, formatHours(event.delayMin))
+  }
+  return msg(rescheduleMessages).becameUrgent(event.orderId)
 }
 
 /**
@@ -87,6 +86,11 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const reschedule = useReschedule(view.planId)
+  const m = useMessages(rescheduleMessages)
+  const scopes = [
+    { value: 'MINIMAL', label: m.minimal },
+    { value: 'FULL', label: m.full },
+  ]
   const { data: request } = usePlanRequest(view.requestId)
   const { event } = alert
   const { direct, dependent, orders } = impact(event, view)
@@ -110,10 +114,10 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
     }
     reschedule.mutate(body, {
       onSuccess: (res) => {
-        toast.success('Ripianificazione avviata', 'L’AI sta cercando una soluzione.')
+        toast.success(msg(rescheduleMessages).started, msg(rescheduleMessages).startedAi)
         navigate(`/piani/richieste/${res.id}`)
       },
-      onError: (e) => toast.error('Ripianificazione non avviata', errorMessage(e)),
+      onError: (e) => toast.error(msg(rescheduleMessages).notStarted, errorMessage(e)),
     })
   }
 
@@ -145,34 +149,31 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
       </section>
 
       <div className={styles.overview}>
-        <Card title="Impatto sul piano in esecuzione">
+        <Card title={m.impact}>
           <div className={styles.numbers}>
             <div>
               <span className={styles.number}>{direct.length}</span>
-              <span className={styles.numberLabel}>attività bloccate dal problema</span>
+              <span className={styles.numberLabel}>{m.blockedCount}</span>
             </div>
             <div>
               <span className={styles.number}>{dependent.length}</span>
-              <span className={styles.numberLabel}>attività che vengono dopo e slittano</span>
+              <span className={styles.numberLabel}>{m.dependentCount}</span>
             </div>
             <div>
               <span className={styles.number}>{orders.length}</span>
-              <span className={styles.numberLabel}>commesse coinvolte</span>
+              <span className={styles.numberLabel}>{m.ordersCount}</span>
             </div>
           </div>
 
           {direct.length === 0 ? (
-            <p className={styles.muted}>
-              Il piano non usa questa risorsa nel periodo del problema: ricalcolare serve solo a
-              liberarla del tutto.
-            </p>
+            <p className={styles.muted}>{m.notUsed}</p>
           ) : (
             <>
-              <h3 className={styles.listTitle}>Bloccate</h3>
+              <h3 className={styles.listTitle}>{m.blocked}</h3>
               <ul className={styles.activities}>{direct.map(row)}</ul>
               {dependent.length > 0 && (
                 <>
-                  <h3 className={styles.listTitle}>A catena</h3>
+                  <h3 className={styles.listTitle}>{m.chained}</h3>
                   <ul className={styles.activities}>{dependent.map(row)}</ul>
                 </>
               )}
@@ -181,16 +182,14 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
 
           {orders.length > 0 && (
             <p className={styles.orders}>
-              Scadenze:{' '}
+              {m.dueDates}{' '}
               {orders.map((o, i) => {
                 const due = view.dueByOrder[o]
                 return (
                   <span key={o}>
                     {i > 0 && ' · '}
                     <strong>{o}</strong>{' '}
-                    {due === null || due === undefined
-                      ? 'senza scadenza'
-                      : `entro ${workTime(view, due, true)}`}
+                    {due === null || due === undefined ? m.noDue : m.by(workTime(view, due, true))}
                   </span>
                 )
               })}
@@ -198,16 +197,13 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
           )}
         </Card>
 
-        <Card title="Come ripianificare">
-          <p className={styles.muted}>
-            L’AI ricalcola da adesso tenendo conto del problema e propone fino a 3 soluzioni,
-            confrontate con le regole ATC ed EDD. Puoi lasciare tutto com’è.
-          </p>
+        <Card title={m.how}>
+          <p className={styles.muted}>{m.howText}</p>
 
           {event.type === 'RESOURCE_DOWN' && (
             <div className={styles.param}>
               <label htmlFor="rs-until" className={styles.paramLabel}>
-                Fino a quando resterà ferma
+                {m.until}
               </label>
               <Calendar
                 inputId="rs-until"
@@ -218,20 +214,20 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
                 dateFormat="D d M"
                 showIcon
                 showButtonBar
-                placeholder="Non si sa: fino a fine periodo"
+                placeholder={m.untilPlaceholder}
                 aria-describedby="rs-until-hint"
               />
               <small id="rs-until-hint" className={styles.hint}>
-                Se il tecnico ti ha dato un orario, l’AI può tornare a usarla dopo.
+                {m.untilHint}
               </small>
             </div>
           )}
 
           <fieldset className={styles.param}>
-            <legend className={styles.paramLabel}>Cosa conta di più</legend>
+            <legend className={styles.paramLabel}>{m.whatMatters}</legend>
             {WEIGHTS.map((w) => (
               <div key={w.key} className={styles.weight}>
-                <span id={`rw-${w.key}`}>{w.label}</span>
+                <span id={`rw-${w.key}`}>{m[w.label]}</span>
                 <Slider
                   value={current[w.key]}
                   onChange={(e) => setWeights({ ...current, [w.key]: e.value as number })}
@@ -243,34 +239,30 @@ export function IncidentReschedule({ view, alert }: IncidentRescheduleProps) {
                 <output className={styles.weightValue}>{current[w.key]}</output>
               </div>
             ))}
-            <small className={styles.hint}>
-              {weights ? 'Valori cambiati da te.' : 'Valori della pianificazione di partenza.'}
-            </small>
+            <small className={styles.hint}>{weights ? m.changedByYou : m.fromOriginal}</small>
           </fieldset>
 
           <div className={styles.param}>
             <span id="rs-scope" className={styles.paramLabel}>
-              Quanto cambiare
+              {m.howMuch}
             </span>
             <SelectButton
               value={scope}
-              options={SCOPES}
+              options={scopes}
               onChange={(e) => e.value && setScope(e.value)}
               allowEmpty={false}
               aria-labelledby="rs-scope"
               className={styles.scope}
             />
             <small className={styles.hint}>
-              {scope === 'MINIMAL'
-                ? 'Sposta solo le attività toccate e quelle che vengono dopo: il reparto ritrova quasi lo stesso piano.'
-                : 'Ricalcola tutto il periodo restante: può trovare un piano migliore ma cambia di più.'}
+              {scope === 'MINIMAL' ? m.minimalHint : m.fullHint}
             </small>
           </div>
 
           <div className={styles.footer}>
-            <StatusTag label="Le attività già iniziate restano dove sono" tone="grey" />
+            <StatusTag label={m.startedStay} tone="grey" />
             <Button
-              label="Ripianifica con l’AI"
+              label={m.runAi}
               icon="pi pi-sparkles"
               loading={reschedule.isPending}
               onClick={run}

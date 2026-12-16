@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
+import { useMessages } from '@/i18n/core'
 import { OrderDetail } from './components/OrderDetail'
 import { OrderForm } from './components/OrderForm'
 import { OrderList } from './components/OrderList'
 import { useOrders } from './hooks'
+import { ordersMessages } from './messages'
 import styles from './components/orders.module.css'
 
 /** Mockup v2, schermata 2: elenco a sinistra, commessa scelta a destra (/commesse/:orderId). */
@@ -14,6 +16,7 @@ export function OrdersPage() {
   const { orderId } = useParams()
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
+  const m = useMessages(ordersMessages)
   const { data: orders } = useOrders()
   const selected = orders?.find((o) => o.id === orderId)
   // Commesse pronte per un piano: aperte e con almeno un'attività
@@ -28,19 +31,19 @@ export function OrdersPage() {
   return (
     <>
       <PageHeader
-        title="Commesse"
-        subtitle="I lavori da pianificare: scadenza, priorità e attività collegate da precedenze."
+        title={m.title}
+        subtitle={m.subtitle}
         actions={
           <>
             {ready.length > 0 && (
               <Button
-                label={`Pianifica le aperte (${ready.length})`}
+                label={m.planOpen(ready.length)}
                 icon="pi pi-calendar-plus"
                 outlined
                 onClick={() => navigate(`/pianifica?commesse=${ready.map((o) => o.id).join(',')}`)}
               />
             )}
-            <Button label="Nuova commessa" icon="pi pi-plus" onClick={() => setCreating(true)} />
+            <Button label={m.newOrder} icon="pi pi-plus" onClick={() => setCreating(true)} />
           </>
         }
       />
@@ -57,7 +60,7 @@ export function OrdersPage() {
         {selected && <OrderDetail order={selected} />}
         {orders && orderId && !selected && (
           <Card>
-            <p className={styles.muted}>La commessa {orderId} non esiste o è stata eliminata.</p>
+            <p className={styles.muted}>{m.notFound(orderId)}</p>
           </Card>
         )}
       </div>

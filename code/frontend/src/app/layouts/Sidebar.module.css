@@ -113,3 +113,11 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* Riga "Lingua" con l'interruttore EN / IT */
+.language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}

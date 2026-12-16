@@ -10,16 +10,21 @@ import { useToast } from '@/app/toast/toastContext'
 import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
 import { FormField } from '@/components/FormField'
+import { common } from '@/i18n/common'
+import { msg, useMessages, zodMessages } from '@/i18n/core'
 import { useCreateSkill, useResources, useSkills } from '../hooks'
+import { configMessages } from '../messages'
 import styles from '../config.module.css'
 import own from './skills.module.css'
 
+const t = zodMessages(configMessages)
+
 const schema = z.object({
-  name: z.string().trim().min(1, 'Inserisci un nome.'),
+  name: z.string().trim().min(1, t('enterName')),
   code: z
     .string()
     .trim()
-    .regex(/^[A-Z][A-Z0-9_]*$/, 'Maiuscole, numeri e _ (es. TORNITURA).'),
+    .regex(/^[A-Z][A-Z0-9_]*$/, t('skillCodeFormat')),
 })
 type Values = z.infer<typeof schema>
 
@@ -40,6 +45,8 @@ export function SkillsTab() {
   const create = useCreateSkill()
   const canWrite = useCan('configWrite')
   const toast = useToast()
+  const m = useMessages(configMessages)
+  const c = useMessages(common)
   const {
     register,
     handleSubmit,
@@ -52,12 +59,12 @@ export function SkillsTab() {
 
   const onSubmit = (v: Values) => {
     if (skills.data?.some((s) => s.code === v.code)) {
-      setError('code', { message: `Il codice ${v.code} esiste già.` }, { shouldFocus: true })
+      setError('code', { message: m.skillExists(v.code) }, { shouldFocus: true })
       return
     }
     create.mutate(v, {
       onSuccess: (saved) => {
-        toast.success('Competenza aggiunta', saved.name)
+        toast.success(msg(configMessages).skillAdded, saved.name)
         reset({ name: '', code: '' })
       },
       onError: (error) => {
@@ -65,7 +72,7 @@ export function SkillsTab() {
           for (const e of error.errors)
             setError(e.path as FieldPath<Values>, { message: e.message })
         } else {
-          toast.error('Competenza non aggiunta', errorMessage(error))
+          toast.error(msg(configMessages).skillNotAdded, errorMessage(error))
         }
       },
     })
@@ -77,14 +84,14 @@ export function SkillsTab() {
   return (
     <div className={canWrite ? own.layout : undefined}>
       {canWrite && (
-        <Card title="Nuova competenza" className={own.formCard}>
+        <Card title={m.newSkill} className={own.formCard}>
           <form className={own.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-            <FormField id="skill-name" label="Nome" error={errors.name?.message}>
+            <FormField id="skill-name" label={m.name} error={errors.name?.message}>
               {(aria) => (
                 <InputText
                   {...aria}
                   invalid={aria['aria-invalid']}
-                  placeholder="Es. Tornitura"
+                  placeholder={m.skillNameHint}
                   {...register('name', {
                     // Finché il codice non è stato toccato, lo ricaviamo dal nome
                     onChange: (e) => {
@@ -98,8 +105,8 @@ export function SkillsTab() {
             </FormField>
             <FormField
               id="skill-code"
-              label="Codice"
-              hint="Lo usano commesse e risorse: non si può cambiare dopo."
+              label={m.code}
+              hint={m.skillCodeHint}
               error={errors.code?.message}
             >
               {(aria) => (
@@ -114,21 +121,21 @@ export function SkillsTab() {
                 />
               )}
             </FormField>
-            <Button type="submit" label="Aggiungi" icon="pi pi-plus" loading={create.isPending} />
+            <Button type="submit" label={c.add} icon="pi pi-plus" loading={create.isPending} />
           </form>
         </Card>
       )}
 
-      <Card title="Competenze" className={own.listCard}>
+      <Card title={m.skills} className={own.listCard}>
         {skills.isPending && <Skeleton height="240px" />}
         {skills.isError && <ErrorState error={skills.error} onRetry={() => skills.refetch()} />}
         {skills.data && (
           <table className={styles.table}>
-            <caption className="visually-hidden">Competenze e risorse che le hanno</caption>
+            <caption className="visually-hidden">{m.skillsCaption}</caption>
             <thead>
               <tr>
-                <th scope="col">Competenza</th>
-                <th scope="col">Risorse attive che la hanno</th>
+                <th scope="col">{m.skill}</th>
+                <th scope="col">{m.holders}</th>
               </tr>
             </thead>
             <tbody>
@@ -141,13 +148,13 @@ export function SkillsTab() {
                       <br />
                       <span className={`mono ${styles.rowCode}`}>{s.code}</span>
                     </th>
-                    <td data-label="Risorse">
+                    <td data-label={m.resources}>
                       {!resources.data ? (
                         '…'
                       ) : list.length === 0 ? (
                         <span className={own.warning}>
-                          <i className="pi pi-exclamation-triangle" aria-hidden="true" /> Nessuna:
-                          le attività che la richiedono non si possono pianificare
+                          <i className="pi pi-exclamation-triangle" aria-hidden="true" />{' '}
+                          {m.noHolders}
                         </span>
                       ) : (
                         list.map((r) => (

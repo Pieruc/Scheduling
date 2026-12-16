@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { GanttBar, GanttView, PlanChange } from '@/api/types/plans'
 import { dayLabel, workRange } from '@/lib/schedule'
+import { useMessages } from '@/i18n/core'
+import { reviewMessages } from '../messages'
 import styles from './gantt.module.css'
 
 /** Passo di aggancio durante il trascinamento (minuti) */
@@ -30,6 +32,7 @@ type Drag = {
 /** Gantt delle risorse: una riga per risorsa, una barra per attività, giorni in orizzontale. */
 export function GanttChart(props: GanttChartProps) {
   const { view, bars, selectedId, editable, pxPerHour, colorOf, onSelect, onMove } = props
+  const m = useMessages(reviewMessages)
   const total = view.days.length * view.minutesPerDay
   const axisRef = useRef<HTMLDivElement>(null)
   const laneRefs = useRef(new Map<string, HTMLDivElement>())
@@ -85,7 +88,7 @@ export function GanttChart(props: GanttChartProps) {
       <div
         className={styles.chart}
         role="group"
-        aria-label="Gantt delle risorse"
+        aria-label={m.gantt}
         // Con lo zoom "Dettaglio" il Gantt è più largo del riquadro e scorre dentro di esso
         style={
           pxPerHour
@@ -154,7 +157,7 @@ export function GanttChart(props: GanttChartProps) {
                       ['--bar' as string]: colorOf(bar.orderId),
                     }}
                     aria-pressed={bar.activityId === selectedId}
-                    aria-label={`${bar.orderId} ${bar.activityName}, ${res.name}, ${workRange(view, bar.start, bar.end)}${estimated ? ', durata stimata dall’AI' : ''}`}
+                    aria-label={`${bar.orderId} ${bar.activityName}, ${res.name}, ${workRange(view, bar.start, bar.end)}${estimated ? m.aiDurationShort : ''}`}
                     onPointerDown={(e) => onPointerDown(e, bar)}
                     onPointerMove={(e) => onPointerMove(e, bar)}
                     onPointerUp={() => onPointerUp(bar)}

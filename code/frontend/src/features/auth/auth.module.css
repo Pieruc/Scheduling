@@ -6,6 +6,14 @@
   min-height: 100vh;
   padding: 24px 16px;
   background: var(--fs-nav);
+  position: relative;
+}
+
+/* Interruttore EN / IT in alto a destra, sullo sfondo scuro */
+.language {
+  position: absolute;
+  top: 16px;
+  right: 24px;
 }
 
 .card {

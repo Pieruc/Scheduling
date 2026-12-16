@@ -11,12 +11,9 @@ import { StatusTag } from '@/components/StatusTag'
 import { formatShortDate } from '@/lib/format'
 import { priorityLabel } from '@/lib/labels'
 import { useOrders } from '../hooks'
+import { useMessages } from '@/i18n/core'
+import { ordersMessages } from '../messages'
 import styles from './orders.module.css'
-
-const FILTERS = [
-  { label: 'Aperte', value: 'open' },
-  { label: 'Tutte', value: 'all' },
-]
 
 /** Stati che contano come "da pianificare o in corso" */
 const OPEN_STATES = ['OPEN', 'PLANNED', 'IN_PROGRESS']
@@ -24,6 +21,11 @@ const OPEN_STATES = ['OPEN', 'PLANNED', 'IN_PROGRESS']
 export function OrderList() {
   const { data, isPending, isError, error, refetch } = useOrders()
   const [filter, setFilter] = useState('open')
+  const m = useMessages(ordersMessages)
+  const filters = [
+    { label: m.filterOpen, value: 'open' },
+    { label: m.filterAll, value: 'all' },
+  ]
   const [search, setSearch] = useState('')
 
   const rows = useMemo(() => {
@@ -47,26 +49,24 @@ export function OrderList() {
           <InputText
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cerca commessa o cliente"
-            aria-label="Cerca commessa o cliente"
+            placeholder={m.search}
+            aria-label={m.search}
           />
         </IconField>
         <SelectButton
           value={filter}
-          options={FILTERS}
+          options={filters}
           onChange={(e) => e.value && setFilter(e.value)}
           allowEmpty={false}
-          aria-label="Quali commesse mostrare"
+          aria-label={m.whichOrders}
         />
       </div>
 
       {isPending && [0, 1, 2, 3].map((i) => <Skeleton key={i} height="64px" />)}
       {isError && <ErrorState error={error} onRetry={() => refetch()} />}
-      {data && rows.length === 0 && (
-        <p className={styles.muted}>Nessuna commessa corrisponde alla ricerca.</p>
-      )}
+      {data && rows.length === 0 && <p className={styles.muted}>{m.noMatch}</p>}
 
-      <nav aria-label="Commesse">
+      <nav aria-label={m.ordersNav}>
         <ul className={styles.list}>
           {rows.map((o) => {
             const priority = priorityLabel(o.priority)
@@ -86,7 +86,7 @@ export function OrderList() {
                     {o.dueDate ? (
                       <span>{formatShortDate(o.dueDate)}</span>
                     ) : (
-                      <span className={styles.missing}>scadenza mancante</span>
+                      <span className={styles.missing}>{m.dueMissing}</span>
                     )}
                     <StatusTag label={priority.label} tone={priority.tone} />
                   </span>

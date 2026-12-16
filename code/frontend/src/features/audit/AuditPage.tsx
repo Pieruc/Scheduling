@@ -13,7 +13,9 @@ import { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodFilter } from '@/lib/period'
 import { AuditDetail } from './components/AuditDetail'
 import { AuditTable } from './components/AuditTable'
 import { ACTION_OPTIONS, toCsv, userLabel } from './format'
+import { useMessages } from '@/i18n/core'
 import { useAudit } from './hooks'
+import { auditMessages } from './messages'
 import styles from './components/audit.module.css'
 
 type Filters = {
@@ -61,6 +63,7 @@ export function AuditPage() {
   const [params, setParams] = useSearchParams()
   const filters = readFilters(params)
   const { data, isPending, isError, error, refetch } = useAudit(filters.period)
+  const m = useMessages(auditMessages)
 
   // Filtri e record aperto stanno nell'indirizzo: il link a un record si può condividere
   const setFilter = (patch: Partial<Filters>) => {
@@ -77,7 +80,7 @@ export function AuditPage() {
   const visible = data?.filter((r) => matches(r, filters)) ?? []
   const users = [...new Set(data?.map((r) => r.user) ?? [])].sort()
   const userOptions = [
-    { value: 'all', label: 'Tutti gli utenti' },
+    { value: 'all', label: m.allUsers },
     ...users.map((u) => ({ value: u, label: userLabel(u) })),
   ]
   const selected = data?.find((r) => r.id === filters.record)
@@ -85,11 +88,11 @@ export function AuditPage() {
   return (
     <>
       <PageHeader
-        title="Audit"
-        subtitle="Chi ha fatto cosa, quando e con quale modello. Ogni piano è riproducibile dallo stesso input e dalla stessa versione."
+        title={m.title}
+        subtitle={m.subtitle}
         actions={
           <Button
-            label="Esporta CSV"
+            label={m.exportCsv}
             icon="pi pi-download"
             outlined
             disabled={visible.length === 0}
@@ -100,21 +103,21 @@ export function AuditPage() {
 
       <div className={`${styles.layout} ${selected ? styles.withDetail : ''}`}>
         <Card className={styles.tableCard}>
-          <div className={styles.toolbar} role="search" aria-label="Filtra l'audit">
+          <div className={styles.toolbar} role="search" aria-label={m.filterLabel}>
             <IconField iconPosition="left" className={styles.search}>
               <InputIcon className="pi pi-search" />
               <InputText
                 value={filters.q}
                 onChange={(e) => setFilter({ q: e.target.value })}
-                placeholder="Piano, es. PLAN-0041"
-                aria-label="Cerca per piano o record"
+                placeholder={m.searchPlaceholder}
+                aria-label={m.searchLabel}
               />
             </IconField>
             {(
               [
-                ['filtro-azione', 'Azione', 'action', ACTION_OPTIONS],
-                ['filtro-utente', 'Utente', 'user', userOptions],
-                ['filtro-periodo', 'Periodo', 'period', PERIOD_OPTIONS],
+                ['filtro-azione', m.action, 'action', ACTION_OPTIONS],
+                ['filtro-utente', m.user, 'user', userOptions],
+                ['filtro-periodo', m.period, 'period', PERIOD_OPTIONS],
               ] as const
             ).map(([id, label, key, options]) => (
               <div key={id} className={styles.filter}>
@@ -124,7 +127,8 @@ export function AuditPage() {
                 <Dropdown
                   inputId={id}
                   value={filters[key]}
-                  options={[...options]}
+                  // Copia a ogni render: le etichette si leggono nella lingua scelta
+                  options={options.map(({ value, label }) => ({ value, label }))}
                   onChange={(e) => setFilter({ [key]: e.value })}
                   className={styles.fullWidth}
                 />
@@ -137,8 +141,8 @@ export function AuditPage() {
           {data && (
             <>
               <p className={styles.count} aria-live="polite">
-                {visible.length === 1 ? '1 record' : `${visible.length} record`}
-                {visible.length !== data.length && ` su ${data.length} nel periodo`}
+                {m.records(visible.length)}
+                {visible.length !== data.length && m.ofPeriod(data.length)}
               </p>
               {visible.length > 0 ? (
                 <AuditTable
@@ -148,9 +152,9 @@ export function AuditPage() {
                 />
               ) : (
                 <div className={styles.empty}>
-                  <p>Nessun record corrisponde ai filtri.</p>
+                  <p>{m.noMatch}</p>
                   <Button
-                    label="Azzera i filtri"
+                    label={m.resetFilters}
                     icon="pi pi-filter-slash"
                     outlined
                     onClick={() => setParams(new URLSearchParams(), { replace: true })}

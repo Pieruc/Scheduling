@@ -2,10 +2,12 @@ import { Button } from 'primereact/button'
 import type { ExecutionEvent, OperatorActivity } from '@/api/types/execution'
 import { StatusTag } from '@/components/StatusTag'
 import { formatHours, formatTime } from '@/lib/format'
+import { perLang, useMessages } from '@/i18n/core'
+import { executionMessages } from '../messages'
 import { formatWorked, workedMinutes } from '../time'
 import styles from './operator.module.css'
 
-const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'short' })
+const weekday = perLang((locale) => new Intl.DateTimeFormat(locale, { weekday: 'short' }))
 
 /** "13:30 – 17:00" oppure, se finisce un altro giorno, "13:30 – ven 10:00" */
 function span(startIso: string, endIso: string) {
@@ -14,7 +16,7 @@ function span(startIso: string, endIso: string) {
   const endText =
     start.toDateString() === end.toDateString()
       ? formatTime(endIso)
-      : `${weekday.format(end)} ${formatTime(endIso)}`
+      : `${weekday().format(end)} ${formatTime(endIso)}`
   return `${formatTime(startIso)} – ${endText}`
 }
 
@@ -48,6 +50,7 @@ export function CurrentActivity({
   now,
   blocked,
 }: CommonProps & { now: number; blocked: boolean }) {
+  const m = useMessages(executionMessages)
   const worked = workedMinutes(a, now)
   const planned = plannedMinutes(a)
   const over = planned !== null ? worked - planned : 0
@@ -58,10 +61,10 @@ export function CurrentActivity({
       <StatusTag
         label={
           paused
-            ? `In pausa · ${formatWorked(worked)} di lavoro`
+            ? m.pausedTag(formatWorked(worked))
             : worked < 1
-              ? 'Appena iniziata'
-              : `In corso da ${formatHours(worked)}`
+              ? m.justStarted
+              : m.runningFor(formatHours(worked))
         }
         tone={paused ? 'amber' : 'green'}
       />
@@ -69,47 +72,44 @@ export function CurrentActivity({
         {title(a)}
       </h3>
       <p className={styles.meta}>
-        {a.resourceName} · previsto {span(a.plannedStart, a.plannedEnd)} · {a.customer}
+        {a.resourceName} · {m.planned} {span(a.plannedStart, a.plannedEnd)} · {a.customer}
       </p>
-      {paused && blocked && (
-        <p className={styles.meta}>Per riprenderla, prima metti in pausa quella in corso.</p>
-      )}
+      {paused && blocked && <p className={styles.meta}>{m.resumeFirst}</p>}
       {over > 0 && (
         <p className={styles.over}>
-          <i className="pi pi-clock" aria-hidden="true" /> Oltre il tempo previsto di{' '}
-          {formatHours(over)}. Se serve, segnalalo qui sotto con «Sono in ritardo».
+          <i className="pi pi-clock" aria-hidden="true" /> {m.over(formatHours(over))}
         </p>
       )}
       <div className={styles.bigButtons}>
         {paused ? (
           <Button
-            label="Riprendi"
+            label={m.resume}
             icon="pi pi-play"
             outlined
             loading={sending === 'RESUME'}
             disabled={busy || blocked}
             onClick={() => onSend(a, 'RESUME')}
-            aria-label={`Riprendi ${title(a)}`}
+            aria-label={m.resumeLabel(title(a))}
           />
         ) : (
           <Button
-            label="Pausa"
+            label={m.pause}
             icon="pi pi-pause"
             outlined
             loading={sending === 'PAUSE'}
             disabled={busy}
             onClick={() => onSend(a, 'PAUSE')}
-            aria-label={`Metti in pausa ${title(a)}`}
+            aria-label={m.pauseLabel(title(a))}
           />
         )}
         <Button
-          label="Termina"
+          label={m.end}
           icon="pi pi-check"
           severity="success"
           loading={sending === 'END'}
           disabled={busy}
           onClick={() => onSend(a, 'END')}
-          aria-label={`Termina ${title(a)}`}
+          aria-label={m.endLabel(title(a))}
         />
       </div>
     </article>
@@ -124,6 +124,7 @@ export function NextActivity({
   onSend,
   blocked,
 }: CommonProps & { blocked: boolean }) {
+  const m = useMessages(executionMessages)
   const waiting = a.waitingFor
   return (
     <li className={styles.item}>
@@ -134,20 +135,19 @@ export function NextActivity({
         </span>
         {waiting && (
           <span className={styles.waiting}>
-            <i className="pi pi-hourglass" aria-hidden="true" /> Dopo la{' '}
-            {waiting.activityName.toLowerCase()}, prevista finire alle{' '}
-            {formatTime(waiting.plannedEnd)}
+            <i className="pi pi-hourglass" aria-hidden="true" />{' '}
+            {m.waiting(waiting.activityName.toLowerCase(), formatTime(waiting.plannedEnd))}
           </span>
         )}
       </div>
       <Button
-        label="Inizia"
+        label={m.start}
         icon="pi pi-play"
         className={styles.startButton}
         loading={sending === 'START'}
         disabled={Boolean(waiting) || blocked || busy}
         onClick={() => onSend(a, 'START')}
-        aria-label={`Inizia ${title(a)}`}
+        aria-label={m.startLabel(title(a))}
       />
     </li>
   )
@@ -155,16 +155,17 @@ export function NextActivity({
 
 /** Attività terminata oggi, con gli orari reali */
 export function DoneActivity({ activity: a }: { activity: OperatorActivity }) {
+  const m = useMessages(executionMessages)
   return (
     <li className={styles.item}>
       <div className={styles.itemText}>
         <span className={styles.itemTitle}>{title(a)}</span>
         <span className={styles.meta}>
           {a.resourceName} · {a.actualStart && a.actualEnd ? span(a.actualStart, a.actualEnd) : ''}{' '}
-          · {formatWorked(a.workedMin)} di lavoro
+          · {m.ofWork(formatWorked(a.workedMin))}
         </span>
       </div>
-      <i className={`pi pi-check-circle ${styles.doneIcon}`} aria-label="Terminata" />
+      <i className={`pi pi-check-circle ${styles.doneIcon}`} aria-label={m.finished} />
     </li>
   )
 }

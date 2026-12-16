@@ -9,34 +9,38 @@ import type { IncidentKind, OperatorActivity, OperatorDay } from '@/api/types/ex
 import { useToast } from '@/app/toast/toastContext'
 import { Card } from '@/components/Card'
 import { FormField } from '@/components/FormField'
+import { msg, useMessages, zodMessages } from '@/i18n/core'
 import { useIncident } from '../hooks'
+import { executionMessages } from '../messages'
 import styles from './operator.module.css'
 
-const KINDS: { value: IncidentKind; label: string; icon: string }[] = [
-  { value: 'BREAKDOWN', label: 'Guasto macchina', icon: 'pi-wrench' },
-  { value: 'MISSING_MATERIAL', label: 'Materiale mancante', icon: 'pi-box' },
-  { value: 'DELAY', label: 'Sono in ritardo', icon: 'pi-clock' },
-  { value: 'OTHER', label: 'Altro', icon: 'pi-comment' },
-]
+const KINDS = [
+  { value: 'BREAKDOWN', label: 'breakdown', icon: 'pi-wrench' },
+  { value: 'MISSING_MATERIAL', label: 'missingMaterial', icon: 'pi-box' },
+  { value: 'DELAY', label: 'late', icon: 'pi-clock' },
+  { value: 'OTHER', label: 'other', icon: 'pi-comment' },
+] as const satisfies { value: IncidentKind; label: string; icon: string }[]
+
+const t = zodMessages(executionMessages)
 
 const schema = z
   .object({
     kind: z.enum(['BREAKDOWN', 'MISSING_MATERIAL', 'DELAY', 'OTHER']).nullable(),
     resourceId: z.string().nullable(),
-    note: z.string().max(500, 'Al massimo 500 caratteri'),
+    note: z.string().max(500, t('maxChars')),
   })
   .superRefine((v, ctx) => {
-    if (!v.kind)
-      ctx.addIssue({ code: 'custom', path: ['kind'], message: 'Scegli che problema c’è' })
+    const m = msg(executionMessages)
+    if (!v.kind) ctx.addIssue({ code: 'custom', path: ['kind'], message: m.chooseProblem })
     if (v.kind === 'BREAKDOWN' && !v.resourceId) {
       ctx.addIssue({
         code: 'custom',
         path: ['resourceId'],
-        message: 'Indica quale macchina è guasta',
+        message: m.whichMachine,
       })
     }
     if (v.kind === 'OTHER' && !v.note.trim()) {
-      ctx.addIssue({ code: 'custom', path: ['note'], message: 'Scrivi cosa è successo' })
+      ctx.addIssue({ code: 'custom', path: ['note'], message: m.whatHappenedRequired })
     }
   })
 
@@ -52,6 +56,7 @@ type IncidentFormProps = {
 export function IncidentForm({ day, current }: IncidentFormProps) {
   const toast = useToast()
   const incident = useIncident()
+  const m = useMessages(executionMessages)
   const defaults: Values = { kind: null, resourceId: current?.resourceId ?? null, note: '' }
   const {
     control,
@@ -73,32 +78,30 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
       },
       {
         onSuccess: () => {
-          toast.success('Segnalazione inviata', 'Il pianificatore la vede subito negli avvisi.')
+          toast.success(msg(executionMessages).sent, msg(executionMessages).sentText)
           reset(defaults)
         },
-        onError: (e) => toast.error('Segnalazione non inviata', errorMessage(e)),
+        onError: (e) => toast.error(msg(executionMessages).notSent, errorMessage(e)),
       },
     )
   })
 
   return (
-    <Card title="Segnala un problema">
+    <Card title={m.report}>
       <form className={styles.form} onSubmit={onSubmit} noValidate>
-        <p className={styles.formIntro}>
-          Il pianificatore riceve subito l’avviso e può ripianificare.
-        </p>
+        <p className={styles.formIntro}>{m.reportIntro}</p>
 
         <fieldset
           className={styles.kinds}
           aria-describedby={errors.kind ? 'kind-error' : undefined}
         >
-          <legend className={styles.legend}>Che problema c’è?</legend>
+          <legend className={styles.legend}>{m.whatProblem}</legend>
           <div className={styles.kindGrid}>
             {KINDS.map((k) => (
               <label key={k.value} className={styles.kind}>
                 <input type="radio" value={k.value} {...register('kind')} />
                 <i className={`pi ${k.icon}`} aria-hidden="true" />
-                {k.label}
+                {m[k.label]}
               </label>
             ))}
           </div>
@@ -111,8 +114,8 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
 
         <FormField
           id="incident-resource"
-          label="Macchina"
-          hint="Obbligatoria per un guasto"
+          label={m.machine}
+          hint={m.machineHint}
           error={errors.resourceId?.message}
         >
           {(aria) => (
@@ -129,7 +132,7 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
                   optionLabel="name"
                   optionValue="id"
                   onChange={(e) => field.onChange(e.value ?? null)}
-                  placeholder="Nessuna in particolare"
+                  placeholder={m.noneInParticular}
                   showClear
                   invalid={aria['aria-invalid']}
                   aria-describedby={aria['aria-describedby']}
@@ -142,8 +145,8 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
 
         <FormField
           id="incident-note"
-          label="Cosa è successo"
-          hint="Facoltativo, tranne per «Altro»"
+          label={m.whatHappened}
+          hint={m.whatHappenedHint}
           error={errors.note?.message}
         >
           {(aria) => (
@@ -152,7 +155,7 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
               {...register('note')}
               rows={3}
               autoResize
-              placeholder="Es. la S2 non si accende, ho avvisato la manutenzione."
+              placeholder={m.notePlaceholder}
               className={styles.fullWidth}
             />
           )}
@@ -160,7 +163,7 @@ export function IncidentForm({ day, current }: IncidentFormProps) {
 
         <Button
           type="submit"
-          label="Invia segnalazione"
+          label={m.send}
           icon="pi pi-send"
           severity="danger"
           loading={incident.isPending}

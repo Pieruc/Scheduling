@@ -13,8 +13,10 @@ import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
 import { FormField } from '@/components/FormField'
 import { useOrders } from '@/features/orders/hooks'
+import { msg, perLang, useMessages } from '@/i18n/core'
 import { useNow } from '@/lib/useNow'
 import { useCreatePlanRequest } from '../hooks'
+import { planningMessages } from '../messages'
 import styles from './planning.module.css'
 
 type Values = {
@@ -24,10 +26,13 @@ type Values = {
   answers: Record<string, string | Date | null>
 }
 
-const WEIGHTS: { key: keyof ObjectiveWeights; label: string }[] = [
-  { key: 'punctuality', label: 'Puntualità' },
-  { key: 'overtime', label: 'Evitare straordinari' },
-  { key: 'setup', label: 'Ridurre i setup' },
+const WEIGHTS: {
+  key: keyof ObjectiveWeights
+  label: 'punctuality' | 'avoidOvertime' | 'reduceSetup'
+}[] = [
+  { key: 'punctuality', label: 'punctuality' },
+  { key: 'overtime', label: 'avoidOvertime' },
+  { key: 'setup', label: 'reduceSetup' },
 ]
 
 type InterpretationFormProps = {
@@ -37,13 +42,16 @@ type InterpretationFormProps = {
   onUnansweredChange: (count: number) => void
 }
 
-const dueText = new Intl.DateTimeFormat('it-IT', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
+const dueText = perLang(
+  (locale) =>
+    new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+)
 
 export function InterpretationForm({
   text,
@@ -52,6 +60,7 @@ export function InterpretationForm({
 }: InterpretationFormProps) {
   const navigate = useNavigate()
   const toast = useToast()
+  const m = useMessages(planningMessages)
   const create = useCreatePlanRequest()
   const { data: orders = [] } = useOrders()
   const openOrders = orders.filter((o) => o.status === 'OPEN')
@@ -119,7 +128,7 @@ export function InterpretationForm({
       },
       {
         onSuccess: ({ id }) => {
-          toast.success('Calcolo avviato', 'Sto preparando i 3 piani.')
+          toast.success(msg(planningMessages).started, msg(planningMessages).preparing)
           navigate(`/piani/richieste/${id}`)
         },
         onError: (error) => {
@@ -136,14 +145,14 @@ export function InterpretationForm({
 
   return (
     <form className={styles.column} onSubmit={handleSubmit(onSubmit)} noValidate>
-      <Card title="Ecco cosa ho capito">
-        <FormField id="plan-horizon" label="Periodo da pianificare" error={errors.horizon?.message}>
+      <Card title={m.understood}>
+        <FormField id="plan-horizon" label={m.period} error={errors.horizon?.message}>
           {(aria) => (
             <Controller
               control={control}
               name="horizon"
               rules={{
-                validate: (v) => (v[0] && v[1] ? true : 'Scegli il primo e l’ultimo giorno.'),
+                validate: (v) => (v[0] && v[1] ? true : msg(planningMessages).chooseDays),
               }}
               render={({ field }) => (
                 <Calendar
@@ -166,30 +175,23 @@ export function InterpretationForm({
           <div className={styles.dueWarning} role="alert">
             <p>
               <i className="pi pi-exclamation-triangle" aria-hidden="true" />{' '}
-              {early.map((e) => `${e.id} scade ${dueText.format(e.due)}`).join(', ')}:{' '}
-              {early.length === 1 ? 'è' : 'sono'} prima dell’inizio del periodo, quindi il piano
-              {early.length === 1 ? ' la consegnerebbe' : ' le consegnerebbe'} in ritardo.
+              {early.map((e) => m.dueOn(e.id, dueText().format(e.due))).join(', ')}:{' '}
+              {m.beforeStart(early.length)}
             </p>
             {canStartToday ? (
-              <Button
-                type="button"
-                label="Fai partire il periodo da adesso"
-                size="small"
-                outlined
-                onClick={startToday}
-              />
+              <Button type="button" label={m.startNow} size="small" outlined onClick={startToday} />
             ) : (
-              <p>La scadenza è già passata: cambiala nella commessa o accetta il ritardo.</p>
+              <p>{m.duePassed}</p>
             )}
           </div>
         )}
 
-        <FormField id="plan-orders" label="Commesse" error={errors.orderIds?.message}>
+        <FormField id="plan-orders" label={m.orders} error={errors.orderIds?.message}>
           {(aria) => (
             <Controller
               control={control}
               name="orderIds"
-              rules={{ validate: (v) => (v.length ? true : 'Scegli almeno una commessa.') }}
+              rules={{ validate: (v) => (v.length ? true : msg(planningMessages).chooseOrder) }}
               render={({ field }) => (
                 <MultiSelect
                   inputId={aria.id}
@@ -209,7 +211,7 @@ export function InterpretationForm({
 
         <div className={styles.facts}>
           <div>
-            <h3 className={styles.factTitle}>Vincoli rigidi</h3>
+            <h3 className={styles.factTitle}>{m.hardConstraints}</h3>
             {interpretation.hardConstraints.length ? (
               <ul className={styles.factList}>
                 {interpretation.hardConstraints.map((c) => (
@@ -217,11 +219,11 @@ export function InterpretationForm({
                 ))}
               </ul>
             ) : (
-              <p className={styles.muted}>Nessuno oltre ai turni e alle precedenze.</p>
+              <p className={styles.muted}>{m.noHard}</p>
             )}
           </div>
           <div>
-            <h3 className={styles.factTitle}>Preferenze</h3>
+            <h3 className={styles.factTitle}>{m.preferences}</h3>
             {interpretation.preferences.length ? (
               <ul className={styles.factList}>
                 {interpretation.preferences.map((p) => (
@@ -229,16 +231,14 @@ export function InterpretationForm({
                 ))}
               </ul>
             ) : (
-              <p className={styles.muted}>Nessuna: valgono i pesi del profilo.</p>
+              <p className={styles.muted}>{m.noPreferences}</p>
             )}
           </div>
         </div>
-        <p className={styles.muted}>
-          I vincoli rigidi non vengono mai violati; le preferenze diventano i pesi qui sotto.
-        </p>
+        <p className={styles.muted}>{m.hardNote}</p>
       </Card>
 
-      <Card title="Quanto conta ogni obiettivo">
+      <Card title={m.weightsTitle}>
         {WEIGHTS.map(({ key, label }) => (
           <Controller
             key={key}
@@ -247,7 +247,7 @@ export function InterpretationForm({
             render={({ field }) => (
               <div className={styles.weight}>
                 <span id={`w-${key}`} className={styles.weightLabel}>
-                  {label}
+                  {m[label]}
                 </span>
                 <Slider
                   value={field.value}
@@ -271,16 +271,14 @@ export function InterpretationForm({
           </p>
         ))}
         <p className={styles.muted}>
-          I pesi guidano il piano <strong>Bilanciato</strong>; Economico e Veloce restano i due
-          estremi.
+          {m.weightsNoteBefore}
+          <strong>{m.weightsNoteBalanced}</strong>
+          {m.weightsNoteAfter}
         </p>
       </Card>
 
       {missing > 0 && (
-        <Card
-          title={`Prima di pianificare mi ${missing === 1 ? 'serve 1 dato' : `servono ${missing} dati`}`}
-          className={styles.missingCard}
-        >
+        <Card title={m.missingTitle(missing)} className={styles.missingCard}>
           {interpretation.missingData.map((q) => {
             const error = errors.answers?.[q.id]?.message
             return (
@@ -289,7 +287,7 @@ export function InterpretationForm({
                   <Controller
                     control={control}
                     name={`answers.${q.id}`}
-                    rules={{ validate: (v) => (v ? true : 'Rispondi a questa domanda.') }}
+                    rules={{ validate: (v) => (v ? true : msg(planningMessages).answer) }}
                     render={({ field }) =>
                       q.kind === 'DUE_DATE' ? (
                         <Calendar
@@ -301,7 +299,7 @@ export function InterpretationForm({
                           dateFormat="D d M yy"
                           readOnlyInput
                           showIcon
-                          placeholder="Scegli la data"
+                          placeholder={m.chooseDate}
                           invalid={aria['aria-invalid']}
                         />
                       ) : (
@@ -328,12 +326,7 @@ export function InterpretationForm({
       )}
 
       <div className={styles.submit}>
-        <Button
-          type="submit"
-          label="Genera i 3 piani"
-          icon="pi pi-play"
-          loading={create.isPending}
-        />
+        <Button type="submit" label={m.generate} icon="pi pi-play" loading={create.isPending} />
       </div>
     </form>
   )

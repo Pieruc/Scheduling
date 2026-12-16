@@ -5,18 +5,23 @@ import { useState } from 'react'
 import type { Calendar } from '@/api/types/config'
 import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
+import { intlLocale, perLang, useLang, useMessages } from '@/i18n/core'
+import { configMessages } from '../messages'
+import { shiftsText } from './weekDays'
 import shared from '../resources/resources.module.css'
 import { useCalendars, useResources } from '../hooks'
 import styles from '../config.module.css'
 import { CalendarForm } from './CalendarForm'
 import { weeklyHours } from './calendarSchema'
 
-const hours = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 })
+const hours = perLang((locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }))
 
 /** Configurazione → Calendari: turni e chiusure, usati per le finestre di lavoro delle risorse */
 export function CalendarsTab() {
   const calendars = useCalendars()
   const resources = useResources()
+  const m = useMessages(configMessages)
+  const locale = intlLocale(useLang())
   // null = niente aperto, 'new' = nuovo calendario, altrimenti l'id
   const [selection, setSelectionState] = useState<string | null>(null)
   // Il backend accetta modifiche solo dall'amministratore: gli altri vedono in sola lettura
@@ -31,15 +36,9 @@ export function CalendarsTab() {
     <div className={`${shared.layout} ${formOpen ? shared.withPanel : ''}`}>
       <Card className={shared.tableCard}>
         <div className={shared.toolbar}>
-          <p className={shared.hint}>
-            Ogni risorsa lavora solo nei turni del suo calendario. Scegli una riga per modificarla.
-          </p>
+          <p className={shared.hint}>{m.calendarsHint}</p>
           {canWrite && (
-            <Button
-              label="Nuovo calendario"
-              icon="pi pi-plus"
-              onClick={() => setSelection('new')}
-            />
+            <Button label={m.newCalendar} icon="pi pi-plus" onClick={() => setSelection('new')} />
           )}
         </div>
         {calendars.isPending && <Skeleton height="200px" />}
@@ -48,19 +47,19 @@ export function CalendarsTab() {
         )}
         {calendars.data && (
           <table className={styles.table}>
-            <caption className="visually-hidden">Calendari dei turni</caption>
+            <caption className="visually-hidden">{m.calendarsCaption}</caption>
             <thead>
               <tr>
-                <th scope="col">Calendario</th>
-                <th scope="col">Turni</th>
+                <th scope="col">{m.calendar}</th>
+                <th scope="col">{m.shifts}</th>
                 <th scope="col" className={styles.num}>
-                  Ore a settimana
+                  {m.hoursPerWeek}
                 </th>
                 <th scope="col" className={styles.num}>
-                  Chiusure
+                  {m.closures}
                 </th>
                 <th scope="col" className={styles.num}>
-                  Risorse
+                  {m.resources}
                 </th>
               </tr>
             </thead>
@@ -85,14 +84,14 @@ export function CalendarsTab() {
                       <span className={`mono ${styles.rowCode}`}>{c.id}</span>
                     </button>
                   </th>
-                  <td data-label="Turni">{c.shiftsSummary || '—'}</td>
-                  <td data-label="Ore a settimana" className={styles.num}>
-                    {hours.format(weeklyHours(c))} h
+                  <td data-label={m.shifts}>{shiftsText(c, locale) || '—'}</td>
+                  <td data-label={m.hoursPerWeek} className={styles.num}>
+                    {hours().format(weeklyHours(c))} h
                   </td>
-                  <td data-label="Chiusure" className={styles.num}>
+                  <td data-label={m.closures} className={styles.num}>
                     {c.holidays.length}
                   </td>
-                  <td data-label="Risorse" className={styles.num}>
+                  <td data-label={m.resources} className={styles.num}>
                     {resources.data ? usage(c.id) : '…'}
                   </td>
                 </tr>
@@ -103,7 +102,7 @@ export function CalendarsTab() {
       </Card>
 
       {formOpen && (
-        <aside className={shared.panel} aria-label="Dettaglio del calendario">
+        <aside className={shared.panel} aria-label={m.calendarDetail}>
           <Card>
             <CalendarForm
               key={selection ?? 'none'}

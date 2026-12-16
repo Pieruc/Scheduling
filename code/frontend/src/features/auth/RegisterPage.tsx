@@ -11,35 +11,99 @@ import { register } from '@/api/auth'
 import { ApiError, errorMessage } from '@/api/errors'
 import { FormField } from '@/components/FormField'
 import { Logo } from '@/components/Logo'
+import { defineMessages, msg, useMessages } from '@/i18n/core'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { useAuth } from './authContext'
 import { homeOf } from './permissions'
 import styles from './auth.module.css'
 
-/** Stesse regole del backend (RegisterRequest), con i messaggi in italiano */
+const messages = defineMessages(
+  {
+    fullNameRequired: 'Enter your full name.',
+    max120: 'At most 120 characters.',
+    min3: 'At least 3 characters.',
+    max50: 'At most 50 characters.',
+    usernameChars: 'Only letters, numbers and . _ - (no spaces).',
+    invalidEmail: 'Invalid email address.',
+    min8: 'At least 8 characters.',
+    tooLong: 'Password too long.',
+    mismatch: 'The two passwords do not match.',
+    pageTitle: 'Registration',
+    sentTitle: 'Request sent',
+    sentBefore: 'The account ',
+    sentMiddle: ' has been created and is ',
+    sentPending: 'pending',
+    sentAfter:
+      ': an administrator must approve it and assign your role (planner, operator or administrator). Once approved you can sign in with the password you chose.',
+    goToLogin: 'Go to sign in',
+    title: 'Create an account',
+    subtitle: 'An administrator assigns the role when approving the request.',
+    fullName: 'Full name',
+    username: 'Username',
+    usernameHint: 'Letters, numbers and . _ - ; at least 3 characters.',
+    email: 'Email',
+    password: 'Password',
+    repeat: 'Repeat the password',
+    submit: 'Send the request',
+    haveAccount: 'Already have an account?',
+    signIn: 'Sign in',
+  },
+  {
+    fullNameRequired: 'Inserisci nome e cognome.',
+    max120: 'Al massimo 120 caratteri.',
+    min3: 'Almeno 3 caratteri.',
+    max50: 'Al massimo 50 caratteri.',
+    usernameChars: 'Solo lettere, numeri e . _ - (senza spazi).',
+    invalidEmail: 'Indirizzo email non valido.',
+    min8: 'Almeno 8 caratteri.',
+    tooLong: 'Password troppo lunga.',
+    mismatch: 'Le due password non coincidono.',
+    pageTitle: 'Registrazione',
+    sentTitle: 'Richiesta inviata',
+    sentBefore: 'L’account ',
+    sentMiddle: ' è stato creato ed è ',
+    sentPending: 'in attesa',
+    sentAfter:
+      ': un amministratore deve approvarlo e assegnarti il ruolo (pianificatore, operatore o amministratore). Dopo l’approvazione potrai accedere con la password che hai scelto.',
+    goToLogin: 'Vai all’accesso',
+    title: 'Crea un account',
+    subtitle: 'Il ruolo lo assegna un amministratore quando approva la richiesta.',
+    fullName: 'Nome e cognome',
+    username: 'Nome utente',
+    usernameHint: 'Lettere, numeri e . _ - ; almeno 3 caratteri.',
+    email: 'Email',
+    password: 'Password',
+    repeat: 'Ripeti la password',
+    submit: 'Invia la richiesta',
+    haveAccount: 'Hai già un account?',
+    signIn: 'Accedi',
+  },
+)
+
+/** Messaggio di validazione nella lingua corrente, letto quando il campo viene controllato */
+const t = (key: keyof typeof messages.en) => ({ error: () => msg(messages)[key] })
+
+/** Stesse regole del backend (RegisterRequest), con i messaggi nella lingua scelta */
 const schema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .min(1, 'Inserisci nome e cognome.')
-      .max(120, 'Al massimo 120 caratteri.'),
+    fullName: z.string().trim().min(1, t('fullNameRequired')).max(120, t('max120')),
     username: z
       .string()
       .trim()
-      .min(3, 'Almeno 3 caratteri.')
-      .max(50, 'Al massimo 50 caratteri.')
-      .regex(/^[A-Za-z0-9._-]+$/, 'Solo lettere, numeri e . _ - (senza spazi).'),
-    email: z.string().trim().email('Indirizzo email non valido.').max(120),
+      .min(3, t('min3'))
+      .max(50, t('max50'))
+      .regex(/^[A-Za-z0-9._-]+$/, t('usernameChars')),
+    email: z.string().trim().email(t('invalidEmail')).max(120),
     password: z
       .string()
-      .min(8, 'Almeno 8 caratteri.')
+      .min(8, t('min8'))
       // BCrypt usa al massimo 72 byte: le lettere accentate ne occupano due
-      .refine((p) => new TextEncoder().encode(p).length <= 72, 'Password troppo lunga.'),
+      .refine((p) => new TextEncoder().encode(p).length <= 72, t('tooLong')),
     confirm: z.string(),
   })
   .refine((v) => v.confirm === v.password, {
     path: ['confirm'],
-    message: 'Le due password non coincidono.',
+    ...t('mismatch'),
   })
 
 type Values = z.infer<typeof schema>
@@ -54,6 +118,7 @@ const CONFLICT_FIELD: Record<string, FieldPath<Values>> = {
 /** /registrazione: chiunque può chiedere un account; lo approva un amministratore */
 export function RegisterPage() {
   const { user } = useAuth()
+  const m = useMessages(messages)
   const [sent, setSent] = useState<string | null>(null)
   const mutation = useMutation({ mutationFn: register })
   const {
@@ -126,31 +191,32 @@ export function RegisterPage() {
 
   return (
     <div className={styles.page}>
-      <title>Registrazione · FlowSync</title>
+      <title>{`${m.pageTitle} · FlowSync`}</title>
+      <LanguageSwitch className={styles.language} />
       <main className={styles.card}>
         <Logo />
         {sent ? (
           <div className={styles.sent} role="status">
-            <h1 className={styles.title}>Richiesta inviata</h1>
+            <h1 className={styles.title}>{m.sentTitle}</h1>
             <p>
-              L’account <strong>{sent}</strong> è stato creato ed è <strong>in attesa</strong>: un
-              amministratore deve approvarlo e assegnarti il ruolo (pianificatore, operatore o
-              amministratore). Dopo l’approvazione potrai accedere con la password che hai scelto.
+              {m.sentBefore}
+              <strong>{sent}</strong>
+              {m.sentMiddle}
+              <strong>{m.sentPending}</strong>
+              {m.sentAfter}
             </p>
             <Link to="/login" className={`p-button ${styles.submit}`}>
-              Vai all’accesso
+              {m.goToLogin}
             </Link>
           </div>
         ) : (
           <>
             <div>
-              <h1 className={styles.title}>Crea un account</h1>
-              <p className={styles.subtitle}>
-                Il ruolo lo assegna un amministratore quando approva la richiesta.
-              </p>
+              <h1 className={styles.title}>{m.title}</h1>
+              <p className={styles.subtitle}>{m.subtitle}</p>
             </div>
             <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-              <FormField id="reg-fullName" label="Nome e cognome" error={errors.fullName?.message}>
+              <FormField id="reg-fullName" label={m.fullName} error={errors.fullName?.message}>
                 {(aria) => (
                   <InputText
                     {...aria}
@@ -162,8 +228,8 @@ export function RegisterPage() {
               </FormField>
               <FormField
                 id="reg-username"
-                label="Nome utente"
-                hint="Lettere, numeri e . _ - ; almeno 3 caratteri."
+                label={m.username}
+                hint={m.usernameHint}
                 error={errors.username?.message}
               >
                 {(aria) => (
@@ -177,7 +243,7 @@ export function RegisterPage() {
                   />
                 )}
               </FormField>
-              <FormField id="reg-email" label="Email" error={errors.email?.message}>
+              <FormField id="reg-email" label={m.email} error={errors.email?.message}>
                 {(aria) => (
                   <InputText
                     {...aria}
@@ -188,8 +254,8 @@ export function RegisterPage() {
                   />
                 )}
               </FormField>
-              {passwordField('password', 'Password', 'Almeno 8 caratteri.')}
-              {passwordField('confirm', 'Ripeti la password')}
+              {passwordField('password', m.password, m.min8)}
+              {passwordField('confirm', m.repeat)}
 
               {mutation.isError &&
                 !(
@@ -206,13 +272,13 @@ export function RegisterPage() {
 
               <Button
                 type="submit"
-                label="Invia la richiesta"
+                label={m.submit}
                 loading={mutation.isPending}
                 className={styles.submit}
               />
             </form>
             <p className={styles.footnote}>
-              Hai già un account? <Link to="/login">Accedi</Link>.
+              {m.haveAccount} <Link to="/login">{m.signIn}</Link>.
             </p>
           </>
         )}

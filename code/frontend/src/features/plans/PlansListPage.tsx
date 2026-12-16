@@ -9,6 +9,7 @@ import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
 import { useCan } from '@/features/auth/authContext'
+import { useMessages } from '@/i18n/core'
 import { PlansTable } from './components/PlansTable'
 import {
   applyFilters,
@@ -19,12 +20,17 @@ import {
   type Filters,
 } from './filters'
 import { usePlanRequests } from './hooks'
+import { plansMessages } from './messages'
 import styles from './components/plansList.module.css'
 
 /** Mockup v2, schermata 7: /piani */
 export function PlansListPage() {
   // Solo il pianificatore crea nuove richieste
   const canPlan = useCan('plan')
+  const m = useMessages(plansMessages)
+  // Copia delle opzioni a ogni render, con le etichette nella lingua scelta
+  const statusOptions = STATUS_OPTIONS.map(({ value, label }) => ({ value, label }))
+  const periodOptions = PERIOD_OPTIONS.map(({ value, label }) => ({ value, label }))
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const filters = readFilters(params)
@@ -50,47 +56,43 @@ export function PlansListPage() {
   return (
     <>
       <PageHeader
-        title="Piani"
-        subtitle="Tutte le richieste di pianificazione e i piani generati. Ogni richiesta produce 3 piani."
+        title={m.title}
+        subtitle={m.subtitle}
         actions={
           canPlan && (
-            <Button
-              label="Nuova pianificazione"
-              icon="pi pi-plus"
-              onClick={() => navigate('/pianifica')}
-            />
+            <Button label={m.newPlan} icon="pi pi-plus" onClick={() => navigate('/pianifica')} />
           )
         }
       />
 
       <Card>
-        <div className={styles.toolbar} role="search" aria-label="Filtra i piani">
+        <div className={styles.toolbar} role="search" aria-label={m.filterLabel}>
           <IconField iconPosition="left" className={styles.search}>
             <InputIcon className="pi pi-search" />
             <InputText
               value={filters.q}
               onChange={(e) => setFilter({ q: e.target.value })}
-              placeholder="Commessa, piano o richiesta"
-              aria-label="Cerca per commessa, piano o richiesta"
+              placeholder={m.searchPlaceholder}
+              aria-label={m.searchLabel}
             />
           </IconField>
           <label htmlFor="filtro-stato" className="visually-hidden">
-            Stato
+            {m.status}
           </label>
           <Dropdown
             inputId="filtro-stato"
             value={filters.status}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(e) => setFilter({ status: e.value })}
             className={styles.filter}
           />
           <label htmlFor="filtro-periodo" className="visually-hidden">
-            Periodo
+            {m.period}
           </label>
           <Dropdown
             inputId="filtro-periodo"
             value={filters.period}
-            options={PERIOD_OPTIONS}
+            options={periodOptions}
             onChange={(e) => setFilter({ period: e.value })}
             className={styles.filter}
           />
@@ -101,16 +103,16 @@ export function PlansListPage() {
         {data && (
           <>
             <p className={styles.count} aria-live="polite">
-              {visible.length === 1 ? '1 richiesta' : `${visible.length} richieste`}
-              {narrowed && ` su ${inPeriod.length} nel periodo`}
+              {m.requests(visible.length)}
+              {narrowed && m.ofPeriod(inPeriod.length)}
             </p>
             {visible.length > 0 ? (
               <PlansTable requests={visible} />
             ) : (
               <div className={styles.empty}>
-                <p>Nessuna richiesta corrisponde ai filtri.</p>
+                <p>{m.noMatch}</p>
                 <Button
-                  label="Azzera i filtri"
+                  label={m.resetFilters}
                   icon="pi pi-filter-slash"
                   outlined
                   onClick={() => setParams(new URLSearchParams(), { replace: true })}
@@ -121,10 +123,7 @@ export function PlansListPage() {
         )}
       </Card>
 
-      <p className={styles.legend}>
-        Un piano approvato va in esecuzione; gli altri due della stessa richiesta risultano
-        «Scartati». Una nuova versione modificata nel Gantt prende il posto dell’originale.
-      </p>
+      <p className={styles.legend}>{m.legend}</p>
     </>
   )
 }

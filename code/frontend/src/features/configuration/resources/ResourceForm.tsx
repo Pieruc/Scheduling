@@ -11,12 +11,14 @@ import { ApiError, errorMessage } from '@/api/errors'
 import type { Resource } from '@/api/types/config'
 import { useToast } from '@/app/toast/toastContext'
 import { FormField } from '@/components/FormField'
+import { common } from '@/i18n/common'
+import { intlLocale, msg, useLang, useMessages } from '@/i18n/core'
 import { RESOURCE_TYPE_LABEL } from '@/lib/labels'
+import { shiftsText } from '../calendars/weekDays'
+import { configMessages } from '../messages'
 import { useCalendars, useDeactivateResource, useSaveResource, useSkills } from '../hooks'
 import { resourceSchema, toFormValues, toInput, type ResourceFormValues } from './resourceSchema'
 import styles from './resources.module.css'
-
-const TYPE_OPTIONS = Object.entries(RESOURCE_TYPE_LABEL).map(([value, label]) => ({ value, label }))
 
 type ResourceFormProps = {
   /** Assente = nuova risorsa */
@@ -27,6 +29,13 @@ type ResourceFormProps = {
 
 export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps) {
   const isNew = !resource
+  const m = useMessages(configMessages)
+  const c = useMessages(common)
+  const lang = useLang()
+  const typeOptions = Object.entries(RESOURCE_TYPE_LABEL).map(([value, label]) => ({
+    value,
+    label,
+  }))
   const toast = useToast()
   const save = useSaveResource()
   const deactivate = useDeactivateResource()
@@ -51,7 +60,10 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
       { input: toInput(values), isNew },
       {
         onSuccess: (saved) => {
-          toast.success(isNew ? 'Risorsa creata' : 'Modifiche salvate', saved.name)
+          toast.success(
+            isNew ? msg(configMessages).resourceCreated : msg(configMessages).changesSaved,
+            saved.name,
+          )
           reset(toFormValues(saved))
           onSaved(saved)
         },
@@ -63,7 +75,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
               setError(path, { message: e.message })
             }
           } else {
-            toast.error('Salvataggio non riuscito', errorMessage(error))
+            toast.error(msg(configMessages).saveFailed, errorMessage(error))
           }
         },
       },
@@ -72,31 +84,31 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
   const askDeactivate = () => {
     if (!resource) return
     confirmDialog({
-      header: 'Disattivare la risorsa?',
-      message: `${resource.name} non verrà più usata nei nuovi piani. I piani già approvati non cambiano.`,
+      header: m.deactivateTitle,
+      message: m.deactivateText(resource.name),
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Disattiva',
-      rejectLabel: 'Annulla',
+      acceptLabel: m.deactivate,
+      rejectLabel: c.cancel,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: () =>
         deactivate.mutate(resource.id, {
-          onSuccess: () => toast.success('Risorsa disattivata', resource.name),
-          onError: (error) => toast.error('Disattivazione non riuscita', errorMessage(error)),
+          onSuccess: () => toast.success(m.deactivated, resource.name),
+          onError: (error) => toast.error(m.deactivateFailed, errorMessage(error)),
         }),
     })
   }
 
   return (
     <form className={styles.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-      <h2 className={styles.formTitle}>{isNew ? 'Nuova risorsa' : resource.name}</h2>
+      <h2 className={styles.formTitle}>{isNew ? m.newResource : resource.name}</h2>
 
       <div className={styles.twoCols}>
         <FormField
           id="res-id"
-          label="Codice"
+          label={m.code}
           error={errors.id?.message}
-          hint={isNew ? 'Es. R-CNC-03' : undefined}
+          hint={isNew ? m.codeHint : undefined}
         >
           {(aria) => (
             <InputText
@@ -108,7 +120,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
             />
           )}
         </FormField>
-        <FormField id="res-type" label="Tipo" error={errors.type?.message}>
+        <FormField id="res-type" label={m.type} error={errors.type?.message}>
           {(aria) => (
             <Controller
               control={control}
@@ -117,7 +129,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                 <Dropdown
                   inputId={aria.id}
                   value={field.value}
-                  options={TYPE_OPTIONS}
+                  options={typeOptions}
                   onChange={(e) => field.onChange(e.value)}
                   onBlur={field.onBlur}
                 />
@@ -127,11 +139,11 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
         </FormField>
       </div>
 
-      <FormField id="res-name" label="Nome" error={errors.name?.message}>
+      <FormField id="res-name" label={m.name} error={errors.name?.message}>
         {(aria) => <InputText {...aria} invalid={aria['aria-invalid']} {...register('name')} />}
       </FormField>
 
-      <FormField id="res-skills" label="Competenze" error={errors.skills?.message}>
+      <FormField id="res-skills" label={m.skills} error={errors.skills?.message}>
         {(aria) => (
           <Controller
             control={control}
@@ -144,7 +156,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                 optionLabel="name"
                 optionValue="code"
                 display="chip"
-                placeholder="Scegli le competenze"
+                placeholder={m.chooseSkills}
                 invalid={aria['aria-invalid']}
                 onChange={(e) => field.onChange(e.value)}
                 onBlur={field.onBlur}
@@ -155,7 +167,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
       </FormField>
 
       <div className={styles.twoCols}>
-        <FormField id="res-calendar" label="Calendario" error={errors.calendarId?.message}>
+        <FormField id="res-calendar" label={m.calendar} error={errors.calendarId?.message}>
           {(aria) => (
             <Controller
               control={control}
@@ -170,7 +182,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                   itemTemplate={(c: (typeof calendars)[number]) => (
                     <div>
                       <div>{c.name}</div>
-                      <small className={styles.muted}>{c.shiftsSummary}</small>
+                      <small className={styles.muted}>{shiftsText(c, intlLocale(lang))}</small>
                     </div>
                   )}
                   invalid={aria['aria-invalid']}
@@ -181,7 +193,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
             />
           )}
         </FormField>
-        <FormField id="res-cost" label="Costo orario" error={errors.costPerHour?.message}>
+        <FormField id="res-cost" label={m.costPerHour} error={errors.costPerHour?.message}>
           {(aria) => (
             <Controller
               control={control}
@@ -192,7 +204,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                   value={field.value}
                   mode="currency"
                   currency="EUR"
-                  locale="it-IT"
+                  locale={intlLocale(lang)}
                   maxFractionDigits={0}
                   min={0}
                   invalid={aria['aria-invalid']}
@@ -206,10 +218,8 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
       </div>
 
       <fieldset className={styles.fieldset}>
-        <legend className={styles.legend}>Indisponibilità programmate</legend>
-        {unavailability.fields.length === 0 && (
-          <p className={styles.muted}>Nessuna indisponibilità programmata.</p>
-        )}
+        <legend className={styles.legend}>{m.unavailability}</legend>
+        {unavailability.fields.length === 0 && <p className={styles.muted}>{m.noUnavailability}</p>}
         {unavailability.fields.map((item, index) => {
           const rowErrors = errors.unavailability?.[index]
           return (
@@ -219,7 +229,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                   <FormField
                     key={part}
                     id={`res-un-${index}-${part}`}
-                    label={part === 'from' ? 'Dalle' : 'Alle'}
+                    label={part === 'from' ? m.from : m.to}
                     error={rowErrors?.[part]?.message}
                   >
                     {(aria) => (
@@ -246,7 +256,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
               <div className={styles.reasonRow}>
                 <FormField
                   id={`res-un-${index}-reason`}
-                  label="Motivo"
+                  label={m.reason}
                   error={rowErrors?.reason?.message}
                 >
                   {(aria) => (
@@ -262,7 +272,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
                   icon="pi pi-trash"
                   text
                   severity="danger"
-                  aria-label={`Togli l’indisponibilità ${index + 1}`}
+                  aria-label={m.removeUnavailability(index + 1)}
                   onClick={() => unavailability.remove(index)}
                 />
               </div>
@@ -272,7 +282,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
         <div>
           <Button
             type="button"
-            label="Aggiungi indisponibilità"
+            label={m.addUnavailability}
             icon="pi pi-plus"
             outlined
             size="small"
@@ -280,7 +290,7 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
               unavailability.append({
                 from: undefined as unknown as Date,
                 to: undefined as unknown as Date,
-                reason: 'Manutenzione',
+                reason: m.maintenance,
               })
             }
           />
@@ -290,15 +300,15 @@ export function ResourceForm({ resource, onSaved, onCancel }: ResourceFormProps)
       <div className={styles.actions}>
         <Button
           type="submit"
-          label={isNew ? 'Crea risorsa' : 'Salva modifiche'}
+          label={isNew ? m.createResource : m.saveChanges}
           loading={save.isPending}
           disabled={!isNew && !isDirty}
         />
-        <Button type="button" label="Annulla" outlined onClick={onCancel} />
+        <Button type="button" label={c.cancel} outlined onClick={onCancel} />
         {!isNew && resource.active && (
           <Button
             type="button"
-            label="Disattiva"
+            label={m.deactivate}
             severity="danger"
             text
             className={styles.pushRight}

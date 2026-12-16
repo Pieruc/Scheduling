@@ -1,14 +1,38 @@
 import type { ModelComponent, ModelVersionStatus } from '@/api/types/models'
+import { msg, perLang } from '@/i18n/core'
 import type { Tone } from '@/lib/labels'
+import { modelMessages } from './messages'
 
-const pct = new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 1 })
-const num = new Intl.NumberFormat('it-IT')
-const sec = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 })
+const pct = perLang(
+  (locale) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+)
+const num = perLang((locale) => new Intl.NumberFormat(locale))
+const sec = perLang((locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }))
 
-/** 35 -> "35 ms", 420 -> "0,42 s" */
-const formatMs = (ms: number) => (ms < 100 ? `${num.format(ms)} ms` : `${sec.format(ms / 1000)} s`)
+const formatPct = (v: number) => pct().format(v)
+const formatNum = (v: number) => num().format(v)
+/** 35 -> "35 ms", 420 -> "0.42 s" (it: "0,42 s") */
+const formatMs = (ms: number) =>
+  ms < 100 ? `${num().format(ms)} ms` : `${sec().format(ms / 1000)} s`
 
-type MetricInfo = { label: string; hint: string; format: (v: number) => string }
+type TextKey = {
+  [K in keyof typeof modelMessages.en]: (typeof modelMessages.en)[K] extends string ? K : never
+}[keyof typeof modelMessages.en]
+
+type MetricInfo = { readonly label: string; readonly hint: string; format: (v: number) => string }
+
+/** Etichetta e spiegazione si leggono al momento dell'uso, nella lingua scelta */
+function metric(label: TextKey, hint: TextKey, format: (v: number) => string): MetricInfo {
+  return {
+    get label() {
+      return msg(modelMessages)[label]
+    },
+    get hint() {
+      return msg(modelMessages)[hint]
+    },
+    format,
+  }
+}
 
 /**
  * Le metriche che il backend può mandare, spiegate a parole. Quelle sconosciute non si
@@ -16,48 +40,16 @@ type MetricInfo = { label: string; hint: string; format: (v: number) => string }
  */
 export const METRICS: Record<ModelComponent, Record<string, MetricInfo>> = {
   POLICY: {
-    gapVsCpSat: {
-      label: 'Scarto dall’ottimo',
-      hint: 'Quanto i piani dell’AI sono peggiori di quelli ottimi calcolati da CP-SAT. Meno è meglio.',
-      format: pct.format,
-    },
-    winRateVsAtc: {
-      label: 'Meglio della regola ATC',
-      hint: 'Casi di prova in cui il piano dell’AI batte quello della regola ATC.',
-      format: pct.format,
-    },
-    winRateVsEdd: {
-      label: 'Meglio della regola EDD',
-      hint: 'Casi di prova in cui il piano dell’AI batte quello della regola EDD.',
-      format: pct.format,
-    },
-    avgInferenceMs: {
-      label: 'Tempo medio',
-      hint: 'Per costruire un piano.',
-      format: formatMs,
-    },
+    gapVsCpSat: metric('gap', 'gapHint', formatPct),
+    winRateVsAtc: metric('winAtc', 'winAtcHint', formatPct),
+    winRateVsEdd: metric('winEdd', 'winEddHint', formatPct),
+    avgInferenceMs: metric('avgTime', 'avgTimePolicy', formatMs),
   },
   CONTEXT: {
-    durationMape: {
-      label: 'Errore medio delle stime',
-      hint: 'Di quanto sbaglia in media la durata stimata rispetto a quella registrata. Meno è meglio.',
-      format: pct.format,
-    },
-    weeklyEstimates: {
-      label: 'Stime a settimana',
-      hint: 'Durate e setup mancanti completati dall’AI.',
-      format: num.format,
-    },
-    intervalCoverage: {
-      label: 'Copertura dell’intervallo',
-      hint: 'Volte in cui la durata reale cade nell’intervallo stimato.',
-      format: pct.format,
-    },
-    avgInferenceMs: {
-      label: 'Tempo medio',
-      hint: 'Per stimare le durate di una richiesta.',
-      format: formatMs,
-    },
+    durationMape: metric('mape', 'mapeHint', formatPct),
+    weeklyEstimates: metric('weekly', 'weeklyHint', formatNum),
+    intervalCoverage: metric('coverage', 'coverageHint', formatPct),
+    avgInferenceMs: metric('avgTime', 'avgTimeContext', formatMs),
   },
 }
 
@@ -72,8 +64,8 @@ export const COMPONENT_LABEL: Record<ModelComponent, string> = {
   CONTEXT: 'M1 · Context',
 }
 
-export const VERSION_STATUS: Record<ModelVersionStatus, { label: string; tone: Tone }> = {
-  ACTIVE: { label: 'Attivo', tone: 'green' },
-  CANDIDATE: { label: 'In valutazione', tone: 'blue' },
-  RETIRED: { label: 'Ritirato', tone: 'grey' },
-}
+export const VERSION_STATUS = {
+  ACTIVE: { label: 'active', tone: 'green' },
+  CANDIDATE: { label: 'candidate', tone: 'blue' },
+  RETIRED: { label: 'retired', tone: 'grey' },
+} as const satisfies Record<ModelVersionStatus, { label: TextKey; tone: Tone }>

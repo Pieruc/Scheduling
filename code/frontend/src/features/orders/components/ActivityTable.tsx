@@ -4,7 +4,9 @@ import { DataTable } from 'primereact/datatable'
 import { MultiSelect } from 'primereact/multiselect'
 import { useMemo } from 'react'
 import type { Activity, Precedence } from '@/api/types/orders'
+import { useMessages } from '@/i18n/core'
 import { formatHours } from '@/lib/format'
+import { ordersMessages } from '../messages'
 import styles from './orders.module.css'
 
 type ActivityTableProps = {
@@ -46,6 +48,7 @@ function durationText(a: Activity) {
 export function ActivityTable(props: ActivityTableProps) {
   const { activities, precedences, resourceName, skillName, onAdd, onRemove, onRejected, onEdit } =
     props
+  const m = useMessages(ordersMessages)
 
   // Nuovo array a ogni cambio di dati: PrimeReact ridisegna le righe solo se cambia `value`.
   const rows: Row[] = useMemo(
@@ -88,11 +91,11 @@ export function ActivityTable(props: ActivityTableProps) {
       responsiveLayout="stack"
       breakpoint="768px"
       className={styles.activityTable}
-      aria-label="Attività della commessa"
+      aria-label={m.tableLabel}
     >
-      <Column field="name" header="Attività" />
+      <Column field="name" header={m.activity} />
       <Column
-        header="Competenza"
+        header={m.skill}
         body={(r: Row) =>
           r.skills.map((s) => (
             <span key={s} className={styles.chip}>
@@ -101,13 +104,13 @@ export function ActivityTable(props: ActivityTableProps) {
           ))
         }
       />
-      <Column field="resources" header="Risorse ammesse" />
+      <Column field="resources" header={m.allowedResources} />
       <Column
-        header="Durata"
-        body={(r: Row) => r.duration ?? <span className={styles.estimate}>da stimare (AI)</span>}
+        header={m.duration}
+        body={(r: Row) => r.duration ?? <span className={styles.estimate}>{m.toEstimateAi}</span>}
       />
       <Column
-        header="Dopo"
+        header={m.after}
         body={(r: Row) => (
           <MultiSelect
             value={r.predecessors}
@@ -115,24 +118,24 @@ export function ActivityTable(props: ActivityTableProps) {
             optionLabel="name"
             optionValue="id"
             onChange={(e) => changePredecessors(r, e.value as string[])}
-            placeholder="Nessuna"
+            placeholder={m.none}
             display="comma"
             maxSelectedLabels={2}
-            selectedItemsLabel="{0} attività"
+            selectedItemsLabel={m.nActivities}
             className={styles.afterSelect}
-            aria-label={`Attività che devono finire prima di ${r.name}`}
+            aria-label={m.mustFinishBefore(r.name)}
           />
         )}
       />
       {onEdit && (
         <Column
-          header={<span className="visually-hidden">Azioni</span>}
+          header={<span className="visually-hidden">{m.actions}</span>}
           body={(r: Row) => (
             <Button
               type="button"
               icon="pi pi-pencil"
               text
-              aria-label={`Modifica ${r.name}`}
+              aria-label={m.edit(r.name)}
               onClick={() => onEdit(r.id)}
               className={styles.editButton}
             />

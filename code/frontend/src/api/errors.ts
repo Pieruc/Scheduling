@@ -1,5 +1,6 @@
 import { ERROR_MESSAGES } from '@/api/errorMessages'
 import type { ProblemDetails } from '@/api/types/common'
+import { defineMessages, msg } from '@/i18n/core'
 
 /**
  * Errore restituito da qualunque chiamata al backend.
@@ -19,10 +20,13 @@ export class ApiError extends Error {
     this.status = problem.status
     this.title = problem.title
     this.detail = problem.detail
-    // Messaggi per campo in italiano, dal codice; l'originale resta in detail per il debug
+    // Messaggi per campo nella lingua scelta, dal codice, letti al momento dell'uso;
+    // l'originale del backend resta il ripiego
     this.errors = (problem.errors ?? []).map((e) => ({
       ...e,
-      message: ERROR_MESSAGES[e.code] ?? e.message,
+      get message() {
+        return ERROR_MESSAGES[e.code] ?? e.message
+      },
     }))
   }
 
@@ -32,30 +36,56 @@ export class ApiError extends Error {
   }
 }
 
-/** Messaggio da mostrare all'utente, in italiano, per ogni tipo di errore. */
+const messages = defineMessages(
+  {
+    unexpected: 'An unexpected error occurred.',
+    network: 'The server is not responding. Check your connection and try again.',
+    expired: 'Your session has expired: sign in again.',
+    forbidden: 'You do not have permission for this action.',
+    notFound: 'Item not found.',
+    conflict: 'The data changed in the meantime: reload the page.',
+    invalidFields: 'Some data is not valid: check the fields.',
+    invalid: 'Some data is not valid.',
+    unavailable: 'The service is not available right now. Try again shortly.',
+  },
+  {
+    unexpected: 'Si è verificato un errore imprevisto.',
+    network: 'Il server non risponde. Controlla la connessione e riprova.',
+    expired: 'La sessione è scaduta: accedi di nuovo.',
+    forbidden: 'Non hai i permessi per questa operazione.',
+    notFound: 'Elemento non trovato.',
+    conflict: 'I dati sono cambiati nel frattempo: ricarica la pagina.',
+    invalidFields: 'Alcuni dati non sono validi: controlla i campi.',
+    invalid: 'Alcuni dati non sono validi.',
+    unavailable: 'Il servizio non è disponibile in questo momento. Riprova tra poco.',
+  },
+)
+
+/** Messaggio da mostrare all'utente, nella lingua scelta, per ogni tipo di errore. */
 export function errorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Si è verificato un errore imprevisto.'
-  if (error.isNetworkError) return 'Il server non risponde. Controlla la connessione e riprova.'
+  const m = msg(messages)
+  if (!(error instanceof ApiError)) return m.unexpected
+  if (error.isNetworkError) return m.network
   // Un codice noto dice già il motivo preciso (409, 403, 422)
-  const known = error.errors.find((e) => ERROR_MESSAGES[e.code])
-  if (known) return ERROR_MESSAGES[known.code]
+  for (const e of error.errors) {
+    const known = ERROR_MESSAGES[e.code]
+    if (known) return known
+  }
   switch (error.status) {
     case 401:
-      return 'La sessione è scaduta: accedi di nuovo.'
+      return m.expired
     case 403:
-      return 'Non hai i permessi per questa operazione.'
+      return m.forbidden
     case 404:
-      return 'Elemento non trovato.'
+      return m.notFound
     case 409:
-      return 'I dati sono cambiati nel frattempo: ricarica la pagina.'
+      return m.conflict
     case 422:
-      // Il backend vero riassume in inglese ("The request contains 2 errors"): i dettagli
-      // vanno sotto i campi, qui basta un messaggio in italiano
-      return error.errors.length
-        ? 'Alcuni dati non sono validi: controlla i campi.'
-        : (error.detail ?? 'Alcuni dati non sono validi.')
+      // Il backend vero riassume ("The request contains 2 errors"): i dettagli
+      // vanno sotto i campi, qui basta un messaggio generico
+      return error.errors.length ? m.invalidFields : (error.detail ?? m.invalid)
     case 503:
-      return 'Il servizio non è disponibile in questo momento. Riprova tra poco.'
+      return m.unavailable
     default:
       return error.detail ?? error.title
   }

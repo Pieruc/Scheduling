@@ -16,6 +16,8 @@ import { arcProblem } from '@/lib/graph'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { ORDER_STATUS, priorityLabel } from '@/lib/labels'
 import { useCancelOrder, useProcessGraph, useSaveProcessGraph } from '../hooks'
+import { useMessages } from '@/i18n/core'
+import { ordersMessages } from '../messages'
 import { ActivityForm, type ActivityDraft } from './ActivityForm'
 import { OrderForm } from './OrderForm'
 import { ActivityTable } from './ActivityTable'
@@ -49,6 +51,7 @@ const sameActivities = (a: Activity[], b: Activity[]) => {
 /** Dettaglio di una commessa: intestazione + area di lavoro sul grafo. */
 export function OrderDetail({ order }: { order: Order }) {
   const graph = useProcessGraph(order.id)
+  const m = useMessages(ordersMessages)
   const priority = priorityLabel(order.priority)
   const status = ORDER_STATUS[order.status]
   const toast = useToast()
@@ -58,18 +61,17 @@ export function OrderDetail({ order }: { order: Order }) {
 
   const askCancel = () =>
     confirmDialog({
-      header: `Annullare ${order.id}?`,
-      message:
-        'Non verrà più pianificata. Resta nell’elenco «Tutte» e nei piani già fatti, per l’audit.',
+      header: m.cancelTitle(order.id),
+      message: m.cancelText,
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Annulla commessa',
-      rejectLabel: 'Tienila',
+      acceptLabel: m.cancelOrder,
+      rejectLabel: m.keepIt,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: () =>
         cancel.mutate(order.id, {
-          onSuccess: () => toast.success('Commessa annullata', order.id),
-          onError: (e) => toast.error('Annullamento non riuscito', errorMessage(e)),
+          onSuccess: () => toast.success(m.cancelled, order.id),
+          onError: (e) => toast.error(m.cancelFailed, errorMessage(e)),
         }),
     })
 
@@ -83,22 +85,22 @@ export function OrderDetail({ order }: { order: Order }) {
           <div className={styles.detailMeta}>
             <span>{order.customer}</span>
             <span>
-              Scadenza{' '}
+              {m.due}{' '}
               {order.dueDate ? (
                 formatShortDate(order.dueDate)
               ) : (
-                <strong className={styles.missing}>mancante</strong>
+                <strong className={styles.missing}>{m.missing}</strong>
               )}
             </span>
-            <span>Peso {order.weight}</span>
-            <StatusTag label={`Priorità ${priority.label.toLowerCase()}`} tone={priority.tone} />
+            <span>{m.weight(order.weight)}</span>
+            <StatusTag label={m.priority(priority.label)} tone={priority.tone} />
             <StatusTag label={status.label} tone={status.tone} />
           </div>
         </div>
         <div className={styles.detailActions}>
           {order.status === 'OPEN' && (
             <Button
-              label="Modifica dati"
+              label={m.editData}
               icon="pi pi-pencil"
               outlined
               onClick={() => setEditing(true)}
@@ -106,7 +108,7 @@ export function OrderDetail({ order }: { order: Order }) {
           )}
           {canCancel && (
             <Button
-              label="Annulla commessa"
+              label={m.cancelOrder}
               severity="danger"
               text
               loading={cancel.isPending}
@@ -138,6 +140,7 @@ type GraphWorkspaceProps = { orderId: string; graph: ProcessGraph; editable: boo
 function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
   const toast = useToast()
   const save = useSaveProcessGraph(orderId)
+  const m = useMessages(ordersMessages)
   const { data: resources = [] } = useResources()
   const { data: skills = [] } = useSkills()
   const [activities, setActivities] = useState(graph.activities)
@@ -162,14 +165,14 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
   }, [skills])
 
   const describe = (a: Activity) => {
-    const names = a.modes.map((m) => m.resourceIds.map(resourceName).join(' + ')).join(' o ')
+    const names = a.modes.map((m) => m.resourceIds.map(resourceName).join(' + ')).join(m.or)
     const known = a.modes.flatMap((m) => (m.durationMin === null ? [] : [m.durationMin]))
-    if (known.length === 0) return { detail: `${names} · da stimare`, toEstimate: true }
+    if (known.length === 0) return { detail: `${names} · ${m.toEstimate}`, toEstimate: true }
     return { detail: `${names} · ${formatHours(Math.min(...known))}`, toEstimate: false }
   }
 
   const onAdd = (from: string, to: string) => {
-    if (!editable) return 'La commessa non è più modificabile.'
+    if (!editable) return m.notEditable
     const problem = arcProblem(precedences, from, to)
     if (!problem) {
       setPrecedences((list) => [...list, { from, to, type: 'FS', minLagMin: 0, maxLagMin: null }])
@@ -205,7 +208,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
     }
     setPrecedences(next)
     setEditing(null)
-    if (rejected.length) toast.error('Alcune precedenze rifiutate', rejected.join(' · '))
+    if (rejected.length) toast.error(m.someRejected, rejected.join(' · '))
   }
 
   const removeActivity = (id: string) => {
@@ -223,7 +226,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
           // La bozza riparte da quello che il backend ha salvato davvero
           setActivities(saved.activities)
           setPrecedences(saved.precedences)
-          toast.success('Attività e precedenze salvate', orderId)
+          toast.success(m.graphSaved, orderId)
         },
         onError: (error) => setSaveError(error),
       },
@@ -238,18 +241,18 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
   useEffect(() => {
     if (blocker.state !== 'blocked') return
     confirmDialog({
-      header: 'Uscire senza salvare?',
-      message: 'Le attività e le precedenze modificate di questa commessa andranno perse.',
+      header: m.leaveTitle,
+      message: m.leaveText,
       icon: 'pi pi-exclamation-triangle',
-      acceptLabel: 'Esci senza salvare',
-      rejectLabel: 'Resta qui',
+      acceptLabel: m.leave,
+      rejectLabel: m.stay,
       acceptClassName: 'p-button-danger',
       defaultFocus: 'reject',
       accept: () => blocker.proceed(),
       reject: () => blocker.reset(),
       onHide: () => blocker.state === 'blocked' && blocker.reset(),
     })
-  }, [blocker])
+  }, [blocker, m])
 
   // ...e prima di chiudere o ricaricare la scheda del browser.
   useEffect(() => {
@@ -264,12 +267,12 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
       <section aria-labelledby="graph-title" className={styles.section}>
         <div className={styles.sectionHead}>
           <h3 id="graph-title" className={styles.sectionTitle}>
-            Grafo delle attività
+            {m.graphTitle}
           </h3>
           {editable && (
             <Button
               type="button"
-              label="Aggiungi attività"
+              label={m.addActivity}
               icon="pi pi-plus"
               outlined
               size="small"
@@ -279,10 +282,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
           )}
         </div>
         {activities.length === 0 ? (
-          <p className={styles.empty}>
-            Nessuna attività. Aggiungi la prima: per ognuna servono le competenze, le risorse che
-            possono farla e, se la conosci, la durata.
-          </p>
+          <p className={styles.empty}>{m.noActivities}</p>
         ) : (
           <ReactFlowProvider>
             <ProcessGraphEditor
@@ -302,7 +302,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
       {activities.length > 0 && (
         <section aria-labelledby="activities-title" className={styles.section}>
           <h3 id="activities-title" className={styles.sectionTitle}>
-            Attività
+            {m.activities}
           </h3>
           <ActivityTable
             activities={activities}
@@ -311,7 +311,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
             skillName={skillName}
             onAdd={onAdd}
             onRemove={onRemove}
-            onRejected={(reason) => toast.error('Precedenza rifiutata', reason)}
+            onRejected={(reason) => toast.error(m.precedenceRejected, reason)}
             onEdit={editable ? setEditing : undefined}
           />
         </section>
@@ -337,17 +337,13 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
         // Fissa in basso solo con modifiche da salvare: altrimenti non copre il contenuto
         <div className={`${styles.saveBar} ${dirty ? styles.saveBarSticky : ''}`}>
           <span className={dirty ? styles.unsaved : styles.saved} role="status">
-            {dirty
-              ? 'Modifiche non salvate'
-              : activities.length === 0
-                ? 'Aggiungi le attività: poi la commessa si può pianificare'
-                : 'Tutto salvato'}
+            {dirty ? m.unsaved : activities.length === 0 ? m.addActivitiesFirst : m.allSaved}
           </span>
           {dirty ? (
             <>
               <Button
                 type="button"
-                label="Annulla modifiche"
+                label={m.discardChanges}
                 outlined
                 disabled={save.isPending}
                 onClick={() => {
@@ -358,7 +354,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
               />
               <Button
                 type="button"
-                label="Salva modifiche"
+                label={m.saveChanges}
                 icon="pi pi-check"
                 loading={save.isPending}
                 onClick={onSave}
@@ -369,7 +365,7 @@ function GraphWorkspace({ orderId, graph, editable }: GraphWorkspaceProps) {
               // Il passo successivo: la commessa entra in una richiesta di pianificazione
               <Button
                 type="button"
-                label="Pianifica questa commessa"
+                label={m.planThis}
                 icon="pi pi-calendar-plus"
                 onClick={() => navigate(`/pianifica?commesse=${encodeURIComponent(orderId)}`)}
               />

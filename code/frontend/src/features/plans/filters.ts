@@ -1,19 +1,31 @@
 import type { PlanRequest } from '@/api/types/plans'
+import { msg } from '@/i18n/core'
 import { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodFilter } from '@/lib/period'
+import { plansMessages } from './messages'
 
 export { DEFAULT_PERIOD, PERIOD_OPTIONS, type PeriodFilter }
 
 /** Filtro per stato: si applica alla richiesta, guardando i suoi piani */
 export type StatusFilter = 'all' | 'TO_REVIEW' | 'APPROVED' | 'REJECTED' | 'PENDING' | 'FAILED'
 
-export const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: 'all', label: 'Tutti gli stati' },
-  { value: 'TO_REVIEW', label: 'Da valutare' },
-  { value: 'APPROVED', label: 'Approvati' },
-  { value: 'REJECTED', label: 'Rifiutati' },
-  { value: 'PENDING', label: 'In elaborazione' },
-  { value: 'FAILED', label: 'Falliti' },
-]
+const STATUS_KEY = {
+  all: 'allStatuses',
+  TO_REVIEW: 'toReview',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  PENDING: 'processing',
+  FAILED: 'failed',
+} as const
+
+/** Le etichette si leggono al momento dell'uso, nella lingua scelta */
+export const STATUS_OPTIONS: { value: StatusFilter; readonly label: string }[] = (
+  Object.keys(STATUS_KEY) as StatusFilter[]
+).map((value) => ({
+  value,
+  get label() {
+    return msg(plansMessages)[STATUS_KEY[value]]
+  },
+}))
 
 export type Filters = { q: string; status: StatusFilter; period: PeriodFilter }
 

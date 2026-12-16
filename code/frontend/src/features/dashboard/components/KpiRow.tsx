@@ -3,11 +3,14 @@ import { ErrorState } from '@/components/ErrorState'
 import { KpiCard } from '@/components/KpiCard'
 import { formatPercent, formatPointsDelta } from '@/lib/format'
 import { useKpis } from '../hooks'
+import { useMessages } from '@/i18n/core'
+import { dashboardMessages } from '../messages'
 import styles from './dashboard.module.css'
 
 /** I quattro indicatori della settimana in corso, confrontati con la precedente. */
 export function KpiRow() {
   const { data, isPending, isError, error, refetch } = useKpis()
+  const m = useMessages(dashboardMessages)
 
   if (isPending) {
     return (
@@ -25,7 +28,7 @@ export function KpiRow() {
   if (!current) {
     return (
       <p className={styles.empty} role="status">
-        Gli indicatori compaiono dopo le prime attività registrate dagli operatori.
+        {m.kpisEmpty}
       </p>
     )
   }
@@ -37,29 +40,25 @@ export function KpiRow() {
       : 0
 
   return (
-    <section aria-label="Indicatori della settimana" className={styles.kpiRow}>
+    <section aria-label={m.kpisLabel} className={styles.kpiRow}>
       <KpiCard
-        label="Puntualità (settimana)"
+        label={m.onTime}
         value={pct(current.onTimeRate)}
-        note={`${formatPointsDelta(onTimeDelta)} rispetto alla scorsa`}
+        note={m.vsLast(formatPointsDelta(onTimeDelta))}
         noteTone={onTimeDelta > 0 ? 'good' : onTimeDelta < 0 ? 'bad' : 'neutral'}
       />
       <KpiCard
-        label="Commesse in ritardo"
+        label={m.lateOrders}
         value={String(current.lateOrders)}
-        note={current.lateOrders > 0 ? 'oltre la scadenza questa settimana' : 'tutte nei tempi'}
+        note={current.lateOrders > 0 ? m.lateNote : m.allOnTime}
         noteTone={current.lateOrders > 0 ? 'bad' : 'good'}
       />
       <KpiCard
-        label="Utilizzo medio risorse"
+        label={m.avgUtilization}
         value={pct(current.avgUtilization)}
-        note={`${data.utilizationByResource.length} risorse attive`}
+        note={m.activeResources(data.utilizationByResource.length)}
       />
-      <KpiCard
-        label="Aderenza al piano"
-        value={pct(current.planAdherence)}
-        note="attività iniziate in orario"
-      />
+      <KpiCard label={m.adherence} value={pct(current.planAdherence)} note={m.adherenceNote} />
     </section>
   )
 }

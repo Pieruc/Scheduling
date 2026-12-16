@@ -20,19 +20,18 @@ import { VARIANT_LABEL } from '@/lib/labels'
 import { useNow } from '@/lib/useNow'
 import { useAlerts } from '@/features/dashboard/hooks'
 import { IncidentReschedule } from './components/IncidentReschedule'
+import { intlLocale, msg, useLang, useMessages, zodMessages } from '@/i18n/core'
 import { usePlanGantt, useReschedule } from './hooks'
+import { rescheduleMessages } from './rescheduleMessages'
 import styles from './components/reschedule.module.css'
 
 const TYPES = [
-  {
-    value: 'RESOURCE_DOWN',
-    label: 'Macchina ferma',
-    icon: 'pi-wrench',
-    hint: 'Guasto o manutenzione',
-  },
-  { value: 'URGENT_ORDER', label: 'Commessa urgente', icon: 'pi-bolt', hint: 'Va anticipata' },
-  { value: 'DELAY', label: 'Ritardo', icon: 'pi-clock', hint: 'Una commessa è indietro' },
+  { value: 'RESOURCE_DOWN', label: 'machineDown', icon: 'pi-wrench', hint: 'machineDownHint' },
+  { value: 'URGENT_ORDER', label: 'urgentOrder', icon: 'pi-bolt', hint: 'urgentOrderHint' },
+  { value: 'DELAY', label: 'delay', icon: 'pi-clock', hint: 'delayHint' },
 ] as const
+
+const t = zodMessages(rescheduleMessages)
 
 const schema = z
   .object({
@@ -43,19 +42,20 @@ const schema = z
     orderId: z.string().nullable(),
     dueDate: z.date().nullable(),
     delayHours: z.number().nullable(),
-    note: z.string().max(500, 'Al massimo 500 caratteri.'),
+    note: z.string().max(500, t('maxChars')),
   })
   .superRefine((v, ctx) => {
+    const m = msg(rescheduleMessages)
     const need = (path: FieldPath<Values>, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message })
     if (v.type === 'RESOURCE_DOWN') {
-      if (!v.resourceId) need('resourceId', 'Scegli la macchina ferma.')
-      if (!v.from) need('from', 'Indica da quando è ferma.')
-      if (v.from && v.to && v.to <= v.from) need('to', 'La fine deve venire dopo l’inizio.')
+      if (!v.resourceId) need('resourceId', m.chooseMachine)
+      if (!v.from) need('from', m.sinceWhen)
+      if (v.from && v.to && v.to <= v.from) need('to', m.endAfterStart)
     } else {
-      if (!v.orderId) need('orderId', 'Scegli la commessa.')
+      if (!v.orderId) need('orderId', m.chooseOrder)
       if (v.type === 'DELAY' && !(v.delayHours && v.delayHours > 0)) {
-        need('delayHours', 'Indica di quante ore è in ritardo.')
+        need('delayHours', m.delayHours)
       }
     }
   })
@@ -128,10 +128,12 @@ export function ReschedulePage() {
   const { data: view, isPending, isError, error, refetch } = usePlanGantt(planId)
   const alerts = useAlerts()
   const alert = alerts.data?.find((a) => a.id === alertId)
+  const m = useMessages(rescheduleMessages)
 
   const crumb = (
-    <nav aria-label="Percorso" className={styles.crumb}>
-      <Link to="/piani">Piani</Link> › <Link to={`/piani/${planId}`}>{planId}</Link> › Ripianifica
+    <nav aria-label={m.breadcrumb} className={styles.crumb}>
+      <Link to="/piani">{m.plans}</Link> › <Link to={`/piani/${planId}`}>{planId}</Link> ›{' '}
+      {m.reschedule}
     </nav>
   )
 
@@ -139,7 +141,7 @@ export function ReschedulePage() {
     return (
       <>
         {crumb}
-        <PageHeader title="Ripianifica" />
+        <PageHeader title={m.reschedule} />
         {isError ? (
           <ErrorState error={error} onRetry={() => refetch()} />
         ) : (
@@ -149,7 +151,10 @@ export function ReschedulePage() {
     )
   }
 
-  const planName = `${view.variant ? `piano ${VARIANT_LABEL[view.variant].toLowerCase()}` : 'piano'} ${view.planId}`
+  const planName = m.planName(
+    view.variant ? VARIANT_LABEL[view.variant].toLowerCase() : null,
+    view.planId,
+  )
 
   if (view.status !== 'APPROVED') {
     return (
@@ -158,8 +163,8 @@ export function ReschedulePage() {
         <PageHeader title={`Ripianifica il ${planName}`} />
         <Card>
           <p className={styles.muted}>
-            Si ripianifica solo il piano approvato, quello in esecuzione. {view.planId} non lo è:{' '}
-            <Link to={`/piani/${view.planId}`}>aprilo nel Gantt</Link> per valutarlo.
+            {m.onlyApproved(view.planId)} <Link to={`/piani/${view.planId}`}>{m.openGantt}</Link>{' '}
+            {m.toReview}
           </p>
         </Card>
       </>
@@ -173,9 +178,8 @@ export function ReschedulePage() {
         <PageHeader title={`Ripianifica il ${planName}`} />
         <Card>
           <p className={styles.muted}>
-            Questa segnalazione è già stata gestita (o non esiste più). Trovi le ripianificazioni in{' '}
-            <Link to="/piani">Piani</Link>; per un problema nuovo usa{' '}
-            <Link to={`/piani/${view.planId}/ripianifica`}>Ripianifica senza segnalazione</Link>.
+            {m.handled} <Link to="/piani">{m.plans}</Link>
+            {m.newProblem} <Link to={`/piani/${view.planId}/ripianifica`}>{m.withoutReport}</Link>.
           </p>
         </Card>
       </>
@@ -187,11 +191,7 @@ export function ReschedulePage() {
       {crumb}
       <PageHeader
         title={`Ripianifica il ${planName}`}
-        subtitle={
-          alert
-            ? 'Il problema è già segnalato: guarda cosa tocca nel piano e ricalcola con l’AI.'
-            : 'Dici cosa è successo: il sistema ricalcola da adesso e propone di nuovo 3 piani, confrontati con ATC ed EDD.'
-        }
+        subtitle={alert ? m.subtitleAlert : m.subtitleManual}
       />
       {alert?.event ? (
         <IncidentReschedule view={view} alert={{ ...alert, event: alert.event }} />
@@ -207,6 +207,8 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
   const toast = useToast()
   const now = useNow(60_000)
   const reschedule = useReschedule(view.planId)
+  const m = useMessages(rescheduleMessages)
+  const lang = useLang()
   const {
     control,
     register,
@@ -233,7 +235,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
       },
       {
         onSuccess: (res) => {
-          toast.success('Ripianificazione avviata', 'Tra pochi secondi i 3 nuovi piani.')
+          toast.success(msg(rescheduleMessages).started, msg(rescheduleMessages).startedManual)
           navigate(`/piani/richieste/${res.id}`)
         },
         onError: (e) => {
@@ -244,7 +246,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
               })
             }
           } else {
-            toast.error('Ripianificazione non avviata', errorMessage(e))
+            toast.error(msg(rescheduleMessages).notStarted, errorMessage(e))
           }
         },
       },
@@ -252,16 +254,16 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
 
   return (
     <form className={styles.layout} onSubmit={handleSubmit(onSubmit)} noValidate>
-      <Card title="Cosa è successo">
+      <Card title={m.whatHappened}>
         <fieldset className={styles.types}>
-          <legend className="visually-hidden">Tipo di evento</legend>
+          <legend className="visually-hidden">{m.eventType}</legend>
           {TYPES.map((t) => (
             <label key={t.value} className={styles.type}>
               <input type="radio" value={t.value} {...register('type')} />
               <i className={`pi ${t.icon}`} aria-hidden="true" />
               <span>
-                <span className={styles.typeLabel}>{t.label}</span>
-                <span className={styles.typeHint}>{t.hint}</span>
+                <span className={styles.typeLabel}>{m[t.label]}</span>
+                <span className={styles.typeHint}>{m[t.hint]}</span>
               </span>
             </label>
           ))}
@@ -269,7 +271,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
 
         {type === 'RESOURCE_DOWN' ? (
           <>
-            <FormField id="rs-resource" label="Macchina" error={errors.resourceId?.message}>
+            <FormField id="rs-resource" label={m.machine} error={errors.resourceId?.message}>
               {(aria) => (
                 <Controller
                   control={control}
@@ -283,7 +285,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                       optionLabel="name"
                       optionValue="id"
                       onChange={(e) => field.onChange(e.value)}
-                      placeholder="Scegli"
+                      placeholder={m.choose}
                       invalid={aria['aria-invalid']}
                     />
                   )}
@@ -291,7 +293,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
               )}
             </FormField>
             <div className={styles.twoCols}>
-              <FormField id="rs-from" label="Ferma da" error={errors.from?.message}>
+              <FormField id="rs-from" label={m.downFrom} error={errors.from?.message}>
                 {(aria) => (
                   <Controller
                     control={control}
@@ -314,8 +316,8 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
               </FormField>
               <FormField
                 id="rs-to"
-                label="Di nuovo disponibile"
-                hint="Se non lo sai, lascialo vuoto: resta ferma fino a nuovo avviso."
+                label={m.availableAgain}
+                hint={m.availableHint}
                 error={errors.to?.message}
               >
                 {(aria) => (
@@ -333,7 +335,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                         dateFormat="D d M"
                         showIcon
                         showButtonBar
-                        placeholder="Non si sa"
+                        placeholder={m.unknown}
                         invalid={aria['aria-invalid']}
                         aria-describedby={aria['aria-describedby']}
                       />
@@ -345,7 +347,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
           </>
         ) : (
           <div className={styles.twoCols}>
-            <FormField id="rs-order" label="Commessa" error={errors.orderId?.message}>
+            <FormField id="rs-order" label={m.order} error={errors.orderId?.message}>
               {(aria) => (
                 <Controller
                   control={control}
@@ -357,7 +359,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                       value={field.value}
                       options={orderIds}
                       onChange={(e) => field.onChange(e.value)}
-                      placeholder="Scegli"
+                      placeholder={m.choose}
                       invalid={aria['aria-invalid']}
                     />
                   )}
@@ -365,11 +367,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
               )}
             </FormField>
             {type === 'URGENT_ORDER' ? (
-              <FormField
-                id="rs-due"
-                label="Nuova scadenza"
-                hint="Vuoto = stessa scadenza, ma con priorità massima."
-              >
+              <FormField id="rs-due" label={m.newDue} hint={m.newDueHint}>
                 {(aria) => (
                   <Controller
                     control={control}
@@ -389,7 +387,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                 )}
               </FormField>
             ) : (
-              <FormField id="rs-delay" label="Ritardo (ore)" error={errors.delayHours?.message}>
+              <FormField id="rs-delay" label={m.delayHoursLabel} error={errors.delayHours?.message}>
                 {(aria) => (
                   <Controller
                     control={control}
@@ -405,7 +403,7 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                         maxFractionDigits={2}
                         suffix=" h"
                         showButtons
-                        locale="it-IT"
+                        locale={intlLocale(lang)}
                         invalid={aria['aria-invalid']}
                       />
                     )}
@@ -416,13 +414,13 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
           </div>
         )}
 
-        <FormField id="rs-note" label="Nota (facoltativa)" error={errors.note?.message}>
+        <FormField id="rs-note" label={m.note} error={errors.note?.message}>
           {(aria) => (
             <InputTextarea
               {...aria}
               rows={2}
               autoResize
-              placeholder="Es. tecnico in arrivo domani mattina"
+              placeholder={m.notePlaceholder}
               {...register('note')}
             />
           )}
@@ -430,19 +428,19 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
       </Card>
 
       <div className={styles.side}>
-        <Card title="Cosa cambia">
+        <Card title={m.whatChanges}>
           <p className={styles.text}>
             {touched.length === 0
               ? type === 'RESOURCE_DOWN'
                 ? resourceId
-                  ? `Il piano non ha attività su ${resourceName(resourceId)}: i nuovi piani saranno simili a questo.`
-                  : 'Scegli la macchina per vedere quante attività si spostano.'
+                  ? m.noActivityOn(resourceName(resourceId))
+                  : m.pickMachine
                 : orderId
-                  ? `${orderId} non ha attività in questo piano.`
-                  : 'Scegli la commessa per vedere quante attività cambiano.'
+                  ? m.noActivityOf(orderId)
+                  : m.pickOrder
               : type === 'RESOURCE_DOWN'
-                ? `${touched.length} attività su ${resourceName(resourceId!)} da spostare su un’altra macchina o più avanti.`
-                : `${touched.length} attività di ${orderId} da rimettere in ordine.`}
+                ? m.toMove(touched.length, resourceName(resourceId!))
+                : m.toReorder(touched.length, orderId!)}
           </p>
           {touched.length > 0 && (
             <ul className={styles.touched}>
@@ -451,17 +449,14 @@ function RescheduleForm({ view, retry }: { view: GanttView; retry?: RescheduleEv
                   {b.orderId} · {b.activityName}
                 </li>
               ))}
-              {touched.length > 6 && <li>e altre {touched.length - 6}</li>}
+              {touched.length > 6 && <li>{m.andMore(touched.length - 6)}</li>}
             </ul>
           )}
-          <p className={styles.muted}>
-            Le attività iniziate prima di adesso ({formatTime(new Date(now).toISOString())}) restano
-            dove sono. Il piano attuale resta in esecuzione finché non ne approvi uno nuovo.
-          </p>
+          <p className={styles.muted}>{m.frozen(formatTime(new Date(now).toISOString()))}</p>
         </Card>
         <Button
           type="submit"
-          label="Calcola i 3 nuovi piani"
+          label={m.calculate}
           icon="pi pi-refresh"
           loading={reschedule.isPending}
           className={styles.submit}

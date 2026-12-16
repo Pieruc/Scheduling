@@ -9,37 +9,52 @@ import { useToast } from '@/app/toast/toastContext'
 import { Card } from '@/components/Card'
 import { ErrorState } from '@/components/ErrorState'
 import { StatusTag } from '@/components/StatusTag'
+import { localized, perLang, useMessages } from '@/i18n/core'
+import { configMessages } from '../messages'
 import shared from '../resources/resources.module.css'
 import { useDomainProfiles, useSaveProfile } from '../hooks'
 import styles from './profiles.module.css'
 
-const OBJECTIVES: { key: keyof ObjectiveDefaults; label: string; hint: string }[] = [
-  {
-    key: 'weightedTardiness',
-    label: 'Rispettare le scadenze',
-    hint: 'Ritardo pesato per la priorità delle commesse.',
-  },
-  { key: 'makespan', label: 'Finire prima', hint: 'Durata totale del piano.' },
-  { key: 'setup', label: 'Ridurre i cambi di setup', hint: 'Tempo perso a riattrezzare.' },
+type TextKey = {
+  [K in keyof typeof configMessages.en]: (typeof configMessages.en)[K] extends string ? K : never
+}[keyof typeof configMessages.en]
+
+const OBJECTIVES: { key: keyof ObjectiveDefaults; label: TextKey; hint: TextKey }[] = [
+  { key: 'weightedTardiness', label: 'objTardiness', hint: 'objTardinessHint' },
+  { key: 'makespan', label: 'objMakespan', hint: 'objMakespanHint' },
+  { key: 'setup', label: 'objSetup', hint: 'objSetupHint' },
 ]
 
 /** Vincoli che un profilo può attivare. Quelli sconosciuti si mostrano con il codice */
-const FEATURES: Record<string, string> = {
-  SEQUENCE_DEPENDENT_SETUP: 'Setup che dipendono dall’attività precedente',
-  ALTERNATIVE_RESOURCES: 'Risorse alternative per la stessa attività',
-  OVERTIME: 'Straordinari ammessi',
-  HARD_DEADLINES: 'Scadenze non superabili',
-  PRECEDENCE_LAGS: 'Attese minime e massime tra attività',
-  MULTI_RESOURCE: 'Attività che occupano più risorse insieme',
-}
+const FEATURES: Readonly<Record<string, string | undefined>> = localized({
+  en: {
+    SEQUENCE_DEPENDENT_SETUP: 'Setups that depend on the previous activity',
+    ALTERNATIVE_RESOURCES: 'Alternative resources for the same activity',
+    OVERTIME: 'Overtime allowed',
+    HARD_DEADLINES: 'Due dates that cannot be exceeded',
+    PRECEDENCE_LAGS: 'Minimum and maximum waits between activities',
+    MULTI_RESOURCE: 'Activities that use several resources together',
+  },
+  it: {
+    SEQUENCE_DEPENDENT_SETUP: 'Setup che dipendono dall’attività precedente',
+    ALTERNATIVE_RESOURCES: 'Risorse alternative per la stessa attività',
+    OVERTIME: 'Straordinari ammessi',
+    HARD_DEADLINES: 'Scadenze non superabili',
+    PRECEDENCE_LAGS: 'Attese minime e massime tra attività',
+    MULTI_RESOURCE: 'Attività che occupano più risorse insieme',
+  },
+})
 
-const pct = new Intl.NumberFormat('it-IT', { style: 'percent', maximumFractionDigits: 0 })
+const pct = perLang(
+  (locale) => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }),
+)
 
 /** Editor di un profilo. Gli slider vanno da 0 a 100; si salvano normalizzati a somma 1 */
 function ProfileEditor({ profile }: { profile: DomainProfile }) {
   const toast = useToast()
   const save = useSaveProfile()
   const canWrite = useCan('configWrite')
+  const m = useMessages(configMessages)
   const initial = {
     weights: Object.fromEntries(
       OBJECTIVES.map((o) => [o.key, Math.round(profile.defaultObjectiveWeights[o.key] * 100)]),
@@ -75,8 +90,8 @@ function ProfileEditor({ profile }: { profile: DomainProfile }) {
         },
       },
       {
-        onSuccess: () => toast.success('Profilo salvato', profile.name ?? profile.code),
-        onError: (e) => toast.error('Profilo non salvato', errorMessage(e)),
+        onSuccess: () => toast.success(m.profileSaved, profile.name ?? profile.code),
+        onError: (e) => toast.error(m.profileNotSaved, errorMessage(e)),
       },
     )
   }
@@ -88,22 +103,20 @@ function ProfileEditor({ profile }: { profile: DomainProfile }) {
           <h2 className={shared.formTitle}>{profile.name ?? profile.code}</h2>
           <p className={shared.hint}>{profile.description}</p>
         </div>
-        {profile.inUse && <StatusTag label="In uso" tone="green" />}
+        {profile.inUse && <StatusTag label={m.inUse} tone="green" />}
       </div>
 
       <fieldset className={shared.fieldset}>
-        <legend className={shared.legend}>Cosa conta di più (valori di partenza)</legend>
-        <p className={shared.hint}>
-          Il pianificatore li può cambiare a ogni richiesta. Contano le proporzioni, non i numeri.
-        </p>
+        <legend className={shared.legend}>{m.whatMatters}</legend>
+        <p className={shared.hint}>{m.whatMattersHint}</p>
         {OBJECTIVES.map((o) => (
           <div key={o.key} className={styles.weight}>
             <div className={styles.weightHead}>
               <span id={`pw-${o.key}`} className={styles.weightLabel}>
-                {o.label}
+                {m[o.label]}
               </span>
               <span className={styles.share}>
-                {total > 0 ? pct.format(weights[o.key] / total) : '—'}
+                {total > 0 ? pct().format(weights[o.key] / total) : '—'}
               </span>
             </div>
             <Slider
@@ -116,18 +129,18 @@ function ProfileEditor({ profile }: { profile: DomainProfile }) {
               disabled={!canWrite}
               className={styles.slider}
             />
-            <span className={shared.hint}>{o.hint}</span>
+            <span className={shared.hint}>{m[o.hint]}</span>
           </div>
         ))}
         {total === 0 && (
           <p className={styles.error} role="alert">
-            Almeno un obiettivo deve contare qualcosa.
+            {m.oneObjective}
           </p>
         )}
       </fieldset>
 
       <fieldset className={shared.fieldset}>
-        <legend className={shared.legend}>Vincoli attivi</legend>
+        <legend className={shared.legend}>{m.activeConstraints}</legend>
         <div className={styles.features}>
           {allFeatures.map((f) => (
             <label key={f} className={styles.feature}>
@@ -148,13 +161,13 @@ function ProfileEditor({ profile }: { profile: DomainProfile }) {
       {canWrite && (
         <div className={shared.actions}>
           <Button
-            label="Salva profilo"
+            label={m.saveProfile}
             loading={save.isPending}
             disabled={!dirty || total === 0}
             onClick={submit}
           />
           <Button
-            label="Annulla modifiche"
+            label={m.discardChanges}
             outlined
             disabled={!dirty}
             onClick={() => {
@@ -172,6 +185,7 @@ function ProfileEditor({ profile }: { profile: DomainProfile }) {
 export function ProfilesTab() {
   const { data, isPending, isError, error, refetch } = useDomainProfiles()
   const [code, setCode] = useState<string | null>(null)
+  const m = useMessages(configMessages)
 
   if (isPending) return <Skeleton height="420px" />
   if (isError) return <ErrorState error={error} onRetry={() => refetch()} />
@@ -180,7 +194,7 @@ export function ProfilesTab() {
 
   return (
     <div className={styles.layout}>
-      <div className={styles.list} role="group" aria-label="Profili di dominio">
+      <div className={styles.list} role="group" aria-label={m.profiles}>
         {data.map((p) => (
           <button
             key={p.code}
@@ -191,7 +205,7 @@ export function ProfilesTab() {
           >
             <span className={styles.profileTop}>
               <span className={styles.profileName}>{p.name ?? p.code}</span>
-              {p.inUse && <StatusTag label="In uso" tone="green" />}
+              {p.inUse && <StatusTag label={m.inUse} tone="green" />}
             </span>
             <span className={`mono ${styles.profileCode}`}>{p.code}</span>
             <span className={styles.profileDesc}>{p.description}</span>

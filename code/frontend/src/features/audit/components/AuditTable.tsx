@@ -2,6 +2,8 @@ import type { AuditRecord } from '@/api/types/audit'
 import { StatusTag } from '@/components/StatusTag'
 import { formatDateTime } from '@/lib/format'
 import { actionInfo, engineText, plansText, shortHash, userLabel } from '../format'
+import { useMessages } from '@/i18n/core'
+import { auditMessages } from '../messages'
 import styles from './audit.module.css'
 
 type AuditTableProps = {
@@ -12,17 +14,18 @@ type AuditTableProps = {
 
 /** Mockup v2, schermata 10. Sotto i 768px ogni record diventa una scheda. */
 export function AuditTable({ records, selectedId, onSelect }: AuditTableProps) {
+  const m = useMessages(auditMessages)
   return (
     <table className={styles.table}>
-      <caption className="visually-hidden">Record di audit, dal più recente</caption>
+      <caption className="visually-hidden">{m.caption}</caption>
       <thead>
         <tr>
-          <th scope="col">Quando</th>
-          <th scope="col">Azione</th>
-          <th scope="col">Piano</th>
-          <th scope="col">Utente</th>
-          <th scope="col">Motore</th>
-          <th scope="col">Input</th>
+          <th scope="col">{m.when}</th>
+          <th scope="col">{m.action}</th>
+          <th scope="col">{m.plan}</th>
+          <th scope="col">{m.user}</th>
+          <th scope="col">{m.engine}</th>
+          <th scope="col">{m.input}</th>
         </tr>
       </thead>
       <tbody>
@@ -42,7 +45,9 @@ export function AuditTable({ records, selectedId, onSelect }: AuditTableProps) {
                   type="button"
                   className={styles.rowButton}
                   aria-pressed={selected}
-                  aria-label={`Dettagli: ${action.label}, ${plansText(r)}, ${formatDateTime(r.timestamp)}`}
+                  aria-label={m.details(
+                    `${action.label}, ${plansText(r)}, ${formatDateTime(r.timestamp)}`,
+                  )}
                   onClick={(e) => {
                     e.stopPropagation()
                     onSelect(r.id)
@@ -53,9 +58,9 @@ export function AuditTable({ records, selectedId, onSelect }: AuditTableProps) {
                 </button>
               </td>
               <td className={`mono ${styles.planCell}`}>{plansText(r)}</td>
-              <td data-label="Utente">{userLabel(r.user)}</td>
-              <td data-label="Motore">{engineText(r)}</td>
-              <td data-label="Input">
+              <td data-label={m.user}>{userLabel(r.user)}</td>
+              <td data-label={m.engine}>{engineText(r)}</td>
+              <td data-label={m.input}>
                 <span className="mono">{shortHash(r.inputHash)}</span>
               </td>
             </tr>

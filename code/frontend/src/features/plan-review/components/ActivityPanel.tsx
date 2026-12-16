@@ -4,6 +4,8 @@ import type { GanttBar, GanttView, PlanChange } from '@/api/types/plans'
 import { Card } from '@/components/Card'
 import { formatHours, formatPercent } from '@/lib/format'
 import { workTime } from '@/lib/schedule'
+import { useMessages } from '@/i18n/core'
+import { reviewMessages } from '../messages'
 import styles from './review.module.css'
 
 type ActivityPanelProps = {
@@ -25,12 +27,13 @@ const SHIFTS = [
  * modifiche del trascinamento: è l'alternativa da tastiera.
  */
 export function ActivityPanel({ view, bar, editable, onMove }: ActivityPanelProps) {
+  const m = useMessages(reviewMessages)
   if (!bar) {
     return (
-      <Card title="Attività">
+      <Card title={m.activity}>
         <p className={styles.muted}>
-          Seleziona una barra del Gantt per vederne i dettagli
-          {editable ? ' e spostarla con i pulsanti.' : '.'}
+          {m.selectBar}
+          {editable ? m.selectBarEdit : '.'}
         </p>
       </Card>
     )
@@ -44,22 +47,22 @@ export function ActivityPanel({ view, bar, editable, onMove }: ActivityPanelProp
   return (
     <Card title={`${bar.orderId} · ${bar.activityName}`}>
       <dl className={styles.details}>
-        <dt>Risorsa</dt>
+        <dt>{m.resource}</dt>
         <dd>{resourceName(bar.resourceId)}</dd>
-        <dt>Inizio</dt>
+        <dt>{m.start}</dt>
         <dd>{workTime(view, bar.start)}</dd>
-        <dt>Fine</dt>
+        <dt>{m.end}</dt>
         <dd>{workTime(view, bar.end, true)}</dd>
-        <dt>Durata dichiarata</dt>
-        <dd>{bar.declaredMin === null ? 'non inserita' : formatHours(bar.declaredMin)}</dd>
+        <dt>{m.declared}</dt>
+        <dd>{bar.declaredMin === null ? m.notEntered : formatHours(bar.declaredMin)}</dd>
         {bar.estimate && (
           <>
-            <dt>Stima AI (M1)</dt>
+            <dt>{m.aiEstimate}</dt>
             <dd>
               <strong>{formatHours(bar.estimate.value)}</strong>{' '}
               <span className={styles.muted}>
-                ({formatHours(bar.estimate.low)} – {formatHours(bar.estimate.high)}, confidenza{' '}
-                {formatPercent(bar.estimate.confidence)})
+                ({formatHours(bar.estimate.low)} – {formatHours(bar.estimate.high)},{' '}
+                {m.confidenceWord} {formatPercent(bar.estimate.confidence)})
               </span>
             </dd>
           </>
@@ -70,7 +73,7 @@ export function ActivityPanel({ view, bar, editable, onMove }: ActivityPanelProp
         <>
           <div className={styles.control}>
             <span id="move-to" className={styles.controlLabel}>
-              Sposta su
+              {m.moveTo}
             </span>
             <SelectButton
               value={bar.resourceId}
@@ -86,7 +89,7 @@ export function ActivityPanel({ view, bar, editable, onMove }: ActivityPanelProp
           </div>
           <div className={styles.control}>
             <span id="shift" className={styles.controlLabel}>
-              Anticipa o posticipa
+              {m.shift}
             </span>
             <div className={styles.shiftButtons} role="group" aria-labelledby="shift">
               {SHIFTS.map((s) => (

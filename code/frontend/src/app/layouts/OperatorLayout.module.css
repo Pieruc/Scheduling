@@ -43,3 +43,11 @@
     padding: 20px 16px;
   }
 }
+
+/* Lingua e utente a destra della barra */
+.right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}

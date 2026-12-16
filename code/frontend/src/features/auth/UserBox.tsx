@@ -1,13 +1,17 @@
 import { useNavigate } from 'react-router'
 import { useAuth, useUser } from './authContext'
+import { defineMessages, useMessages } from '@/i18n/core'
 import { roleText } from './permissions'
 import styles from './auth.module.css'
+
+const messages = defineMessages({ logout: 'Sign out' }, { logout: 'Esci' })
 
 /** Nome, ruolo e "Esci": in fondo alla barra laterale e nella barra dell'operatore */
 export function UserBox({ className }: { className?: string }) {
   const user = useUser()
   const { logout } = useAuth()
   const navigate = useNavigate()
+  const m = useMessages(messages)
 
   return (
     <div className={`${styles.userBox} ${className ?? ''}`}>
@@ -26,7 +30,7 @@ export function UserBox({ className }: { className?: string }) {
         }}
       >
         <i className="pi pi-sign-out" aria-hidden="true" />
-        Esci
+        {m.logout}
       </button>
     </div>
   )

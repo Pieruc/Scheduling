@@ -5,30 +5,27 @@ import { useCan } from '@/features/auth/authContext'
 import { FallbackCard } from './components/FallbackCard'
 import { ModelCard } from './components/ModelCard'
 import { VersionHistory } from './components/VersionHistory'
+import { useMessages } from '@/i18n/core'
 import { useActiveModels, useModelsStatus } from './hooks'
+import { modelMessages } from './messages'
 import styles from './components/modelInfo.module.css'
 
 /** Stato dei servizi in cima alla pagina */
 function ServiceStatus() {
   const { data, isError } = useModelsStatus()
-  if (isError) return <p className={styles.statusUnknown}>Stato dei servizi non disponibile.</p>
+  const m = useMessages(modelMessages)
+  if (isError) return <p className={styles.statusUnknown}>{m.statusUnknown}</p>
   if (!data) return <Skeleton width="320px" height="32px" />
-  const items = [
-    { ok: data.aiServiceUp, on: 'Servizio AI attivo', off: 'Servizio AI non raggiungibile' },
-  ]
+  const items = [{ ok: data.aiServiceUp, on: m.aiUp, off: m.aiDown }]
   return (
-    <ul className={styles.status} aria-label="Stato dei servizi">
+    <ul className={styles.status} aria-label={m.servicesStatus}>
       {items.map((i) => (
         <li key={i.on} className={i.ok ? styles.statusOk : styles.statusDown}>
           <i className={`pi ${i.ok ? 'pi-check-circle' : 'pi-times-circle'}`} aria-hidden="true" />
           {i.ok ? i.on : i.off}
         </li>
       ))}
-      {!data.aiServiceUp && (
-        <li className={styles.statusDown}>
-          Le nuove richieste non partono finché non torna attivo.
-        </li>
-      )}
+      {!data.aiServiceUp && <li className={styles.statusDown}>{m.noNewRequests}</li>}
     </ul>
   )
 }
@@ -38,13 +35,11 @@ export function ModelInfoPage() {
   const active = useActiveModels()
   const status = useModelsStatus()
   const isAdmin = useCan('admin')
+  const m = useMessages(modelMessages)
 
   return (
     <>
-      <PageHeader
-        title="Modello AI"
-        subtitle="Quali modelli stanno pianificando e quanto sono affidabili. Un nuovo modello si pubblica solo dalla pipeline di addestramento."
-      />
+      <PageHeader title={m.title} subtitle={m.subtitle} />
       <ServiceStatus />
 
       {active.isPending && (
@@ -59,18 +54,18 @@ export function ModelInfoPage() {
           <ModelCard
             component="POLICY"
             title="M2 · Policy"
-            role="Decide in che ordine e su quale risorsa fare le attività."
+            role={m.policyRole}
             model={active.data.policy}
-            note="Confrontato a ogni richiesta con le regole ATC ed EDD."
-            fallback="I piani li calcolano le regole ATC ed EDD."
+            note={m.policyNote}
+            fallback={m.policyFallback}
           />
           <ModelCard
             component="CONTEXT"
             title="M1 · Context"
-            role="Stima le durate e i setup che mancano nelle commesse."
+            role={m.contextRole}
             model={active.data.context}
-            note="Impara dagli orari registrati dagli operatori."
-            fallback="Le durate mancanti si stimano con un valore di default."
+            note={m.contextNote}
+            fallback={m.contextFallback}
           />
         </div>
       )}

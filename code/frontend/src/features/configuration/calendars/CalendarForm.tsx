@@ -6,6 +6,10 @@ import { ApiError, errorMessage } from '@/api/errors'
 import type { Calendar } from '@/api/types/config'
 import { useToast } from '@/app/toast/toastContext'
 import { FormField } from '@/components/FormField'
+import { common } from '@/i18n/common'
+import { intlLocale, msg, perLang, useLang, useMessages } from '@/i18n/core'
+import { configMessages } from '../messages'
+import { weekDays } from './weekDays'
 import shared from '../resources/resources.module.css'
 import { useSaveCalendar } from '../hooks'
 import styles from '../config.module.css'
@@ -17,17 +21,7 @@ import {
   type CalendarFormValues,
 } from './calendarSchema'
 
-const DAYS = [
-  { n: 1, short: 'Lun', long: 'lunedì' },
-  { n: 2, short: 'Mar', long: 'martedì' },
-  { n: 3, short: 'Mer', long: 'mercoledì' },
-  { n: 4, short: 'Gio', long: 'giovedì' },
-  { n: 5, short: 'Ven', long: 'venerdì' },
-  { n: 6, short: 'Sab', long: 'sabato' },
-  { n: 7, short: 'Dom', long: 'domenica' },
-]
-
-const hours = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 })
+const hours = perLang((locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }))
 
 type CalendarFormProps = {
   /** Assente = nuovo calendario */
@@ -40,6 +34,9 @@ type CalendarFormProps = {
 
 export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFormProps) {
   const isNew = !calendar
+  const m = useMessages(configMessages)
+  const c = useMessages(common)
+  const days = weekDays(intlLocale(useLang()))
   const toast = useToast()
   const save = useSaveCalendar()
   const {
@@ -66,7 +63,10 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
       { input: toInput(values), id: calendar?.id },
       {
         onSuccess: (saved) => {
-          toast.success(isNew ? 'Calendario creato' : 'Modifiche salvate', saved.name)
+          toast.success(
+            isNew ? msg(configMessages).calendarCreated : msg(configMessages).changesSaved,
+            saved.name,
+          )
           reset(toFormValues(saved))
           onSaved(saved)
         },
@@ -77,7 +77,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
               setError(path, { message: e.message })
             }
           } else {
-            toast.error('Salvataggio non riuscito', errorMessage(error))
+            toast.error(msg(configMessages).saveFailed, errorMessage(error))
           }
         },
       },
@@ -85,15 +85,10 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
 
   return (
     <form className={shared.form} onSubmit={handleSubmit(onSubmit)} noValidate>
-      <h2 className={shared.formTitle}>{isNew ? 'Nuovo calendario' : calendar.name}</h2>
-      {!isNew && usedBy > 0 && (
-        <p className={shared.hint}>
-          Lo usano {usedBy === 1 ? '1 risorsa' : `${usedBy} risorse`}: le modifiche valgono per i
-          prossimi piani di tutte.
-        </p>
-      )}
+      <h2 className={shared.formTitle}>{isNew ? m.newCalendar : calendar.name}</h2>
+      {!isNew && usedBy > 0 && <p className={shared.hint}>{m.usedBy(usedBy)}</p>}
 
-      <FormField id="cal-name" label="Nome" error={errors.name?.message}>
+      <FormField id="cal-name" label={m.name} error={errors.name?.message}>
         {(aria) => <InputText {...aria} invalid={aria['aria-invalid']} {...register('name')} />}
       </FormField>
 
@@ -101,13 +96,13 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
         className={shared.fieldset}
         aria-describedby={errors.workDays ? 'cal-days-error' : undefined}
       >
-        <legend className={shared.legend}>Giorni lavorativi</legend>
+        <legend className={shared.legend}>{m.workDays}</legend>
         <Controller
           control={control}
           name="workDays"
           render={({ field }) => (
             <div className={styles.days}>
-              {DAYS.map((d, i) => (
+              {days.map((d, i) => (
                 <label key={d.n} className={styles.day}>
                   <input
                     type="checkbox"
@@ -136,12 +131,12 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
       </fieldset>
 
       <fieldset className={shared.fieldset}>
-        <legend className={shared.legend}>Turni di ogni giorno lavorativo</legend>
+        <legend className={shared.legend}>{m.shiftsOfDay}</legend>
         {shifts.fields.map((f, i) => (
           <div key={f.id} className={styles.shiftRow}>
             <FormField
               id={`cal-shift-${i}-start`}
-              label={`Inizio turno ${i + 1}`}
+              label={m.shiftStart(i + 1)}
               error={errors.shifts?.[i]?.start?.message}
             >
               {(aria) => (
@@ -155,7 +150,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
             </FormField>
             <FormField
               id={`cal-shift-${i}-end`}
-              label={`Fine turno ${i + 1}`}
+              label={m.shiftEnd(i + 1)}
               error={errors.shifts?.[i]?.end?.message}
             >
               {(aria) => (
@@ -172,7 +167,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
               icon="pi pi-trash"
               text
               severity="danger"
-              aria-label={`Togli il turno ${i + 1}`}
+              aria-label={m.removeShift(i + 1)}
               disabled={shifts.fields.length === 1}
               onClick={() => shifts.remove(i)}
               className={styles.remove}
@@ -184,7 +179,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
           {shifts.fields.length < 3 && (
             <Button
               type="button"
-              label="Aggiungi turno"
+              label={m.addShift}
               icon="pi pi-plus"
               outlined
               size="small"
@@ -193,19 +188,19 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
             />
           )}
           <span className={styles.total} aria-live="polite">
-            {hours.format(total)} h a settimana
+            {m.perWeek(hours().format(total))}
           </span>
         </div>
       </fieldset>
 
       <fieldset className={shared.fieldset}>
-        <legend className={shared.legend}>Festività e chiusure</legend>
-        {holidays.fields.length === 0 && <p className={shared.muted}>Nessuna chiusura.</p>}
+        <legend className={shared.legend}>{m.holidays}</legend>
+        {holidays.fields.length === 0 && <p className={shared.muted}>{m.noClosures}</p>}
         {holidays.fields.map((f, i) => (
           <div key={f.id} className={`${styles.shiftRow} ${styles.holidayRow}`}>
             <FormField
               id={`cal-hol-${i}-date`}
-              label="Data"
+              label={m.date}
               error={errors.holidays?.[i]?.date?.message}
             >
               {(aria) => (
@@ -219,7 +214,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
             </FormField>
             <FormField
               id={`cal-hol-${i}-name`}
-              label="Nome"
+              label={m.name}
               error={errors.holidays?.[i]?.name?.message}
             >
               {(aria) => (
@@ -235,7 +230,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
               icon="pi pi-trash"
               text
               severity="danger"
-              aria-label={`Togli la chiusura ${i + 1}`}
+              aria-label={m.removeClosure(i + 1)}
               onClick={() => holidays.remove(i)}
               className={styles.remove}
             />
@@ -244,7 +239,7 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
         <div>
           <Button
             type="button"
-            label="Aggiungi chiusura"
+            label={m.addClosure}
             icon="pi pi-plus"
             outlined
             size="small"
@@ -257,11 +252,11 @@ export function CalendarForm({ calendar, usedBy, onSaved, onCancel }: CalendarFo
       <div className={shared.actions}>
         <Button
           type="submit"
-          label={isNew ? 'Crea calendario' : 'Salva modifiche'}
+          label={isNew ? m.createCalendar : m.saveChanges}
           loading={save.isPending}
           disabled={!isNew && !isDirty}
         />
-        <Button type="button" label="Annulla" outlined onClick={onCancel} />
+        <Button type="button" label={c.cancel} outlined onClick={onCancel} />
       </div>
     </form>
   )

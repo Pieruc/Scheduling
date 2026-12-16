@@ -4,12 +4,48 @@
  * Usate dal Gantt (controllo immediato) e dal backend finto (controllo al salvataggio).
  */
 import type { GanttBar, GanttView, PlanChange } from '@/api/types/plans'
+import { defineMessages, msg, perLang } from '@/i18n/core'
 
-const weekday = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric' })
+const weekday = perLang(
+  (locale) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric' }),
+)
 
-/** Etichetta di un giorno del periodo: "2026-11-19" -> "gio 19" */
+const messages = defineMessages(
+  {
+    noActivity: 'Activity not found.',
+    of: (activity: string, order: string) => `${activity} of ${order}`,
+    noSkills: (what: string, resource: string) =>
+      `${what} cannot be done on ${resource}: the skills are missing.`,
+    outOfPeriod: 'The move goes outside the planned period.',
+    notBefore: (what: string, pred: string, when: string) =>
+      `${what} cannot start before ${pred} ends (${when}).`,
+    mustFinish: (what: string, next: string, when: string) =>
+      `${what} must finish before ${next} starts (${when}).`,
+    busy: (resource: string, what: string, when: string) =>
+      `${resource} is already busy with ${what} (${when}).`,
+    unavailable: (resource: string, reason: string, when: string) =>
+      `${resource} is not available: ${reason} (${when}).`,
+  },
+  {
+    noActivity: 'Attività inesistente.',
+    of: (activity: string, order: string) => `${activity} di ${order}`,
+    noSkills: (what: string, resource: string) =>
+      `${what} non si può fare su ${resource}: mancano le competenze.`,
+    outOfPeriod: 'Lo spostamento esce dal periodo pianificato.',
+    notBefore: (what: string, pred: string, when: string) =>
+      `${what} non può iniziare prima della fine di ${pred} (${when}).`,
+    mustFinish: (what: string, next: string, when: string) =>
+      `${what} deve finire prima che inizi ${next} (${when}).`,
+    busy: (resource: string, what: string, when: string) =>
+      `${resource} è già occupata da ${what} (${when}).`,
+    unavailable: (resource: string, reason: string, when: string) =>
+      `${resource} non è disponibile: ${reason} (${when}).`,
+  },
+)
+
+/** Etichetta di un giorno del periodo: "2026-11-19" -> "Thu 19" (it: "gio 19") */
 export function dayLabel(isoDate: string): string {
-  return weekday.format(new Date(`${isoDate}T12:00:00`))
+  return weekday().format(new Date(`${isoDate}T12:00:00`))
 }
 
 /** Ora del giorno di un minuto di lavoro: 0 -> 8:00, 240 -> 13:00 (dopo la pausa), 480 -> 17:00 */
@@ -58,29 +94,31 @@ const overlaps = (a: { start: number; end: number }, b: { start: number; end: nu
  * Controlla: risorsa ammessa, periodo, precedenze, risorsa già occupata, risorsa ferma.
  */
 export function moveProblem(view: GanttView, bars: GanttBar[], change: PlanChange): string | null {
+  const m = msg(messages)
   const bar = bars.find((b) => b.activityId === change.activityId)
-  if (!bar) return 'Attività inesistente.'
+  if (!bar) return m.noActivity
+  const what = m.of(bar.activityName, bar.orderId)
   const resource = view.resources.find((r) => r.id === change.resourceId)
   const duration = bar.durations[change.resourceId]
   if (!resource || duration === undefined) {
-    return `${bar.activityName} di ${bar.orderId} non si può fare su ${resource?.name ?? change.resourceId}: mancano le competenze.`
+    return m.noSkills(what, resource?.name ?? change.resourceId)
   }
   const moved = { start: change.start, end: change.start + duration }
   const total = view.days.length * view.minutesPerDay
-  if (moved.start < 0 || moved.end > total) return 'Lo spostamento esce dal periodo pianificato.'
+  if (moved.start < 0 || moved.end > total) return m.outOfPeriod
 
   const byId = new Map(bars.map((b) => [b.activityId, b]))
   for (const p of view.precedences) {
     if (p.to === bar.activityId) {
       const pred = byId.get(p.from)
       if (pred && pred.end > moved.start) {
-        return `${bar.activityName} di ${bar.orderId} non può iniziare prima della fine di ${pred.activityName} (${workTime(view, pred.end, true)}).`
+        return m.notBefore(what, pred.activityName, workTime(view, pred.end, true))
       }
     }
     if (p.from === bar.activityId) {
       const next = byId.get(p.to)
       if (next && moved.end > next.start) {
-        return `${bar.activityName} di ${bar.orderId} deve finire prima che inizi ${next.activityName} (${workTime(view, next.start)}).`
+        return m.mustFinish(what, next.activityName, workTime(view, next.start))
       }
     }
   }
@@ -90,12 +128,20 @@ export function moveProblem(view: GanttView, bars: GanttBar[], change: PlanChang
       b.activityId !== bar.activityId && b.resourceId === change.resourceId && overlaps(b, moved),
   )
   if (busy) {
-    return `${resource.name} è già occupata da ${busy.activityName} di ${busy.orderId} (${workRange(view, busy.start, busy.end)}).`
+    return m.busy(
+      resource.name,
+      m.of(busy.activityName, busy.orderId),
+      workRange(view, busy.start, busy.end),
+    )
   }
 
   const blocked = resource.unavailable.find((u) => overlaps(u, moved))
   if (blocked) {
-    return `${resource.name} non è disponibile: ${blocked.reason.toLowerCase()} (${workRange(view, blocked.start, blocked.end)}).`
+    return m.unavailable(
+      resource.name,
+      blocked.reason.toLowerCase(),
+      workRange(view, blocked.start, blocked.end),
+    )
   }
   return null
 }
