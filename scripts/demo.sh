@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Avvio della demo di FlowSync: Docker e MySQL, servizio AI con M1 e M2 (8000), backend (8080), frontend (5173).
-# Avvia solo quello che non risponde già; poi controlla che tutto funzioni davvero (login, modello caricato) e dice
-# se il database va ricreato perché lo scenario della demo (seed V106) cada nella "prossima settimana".
+# Ogni avvio ricrea il database da capo: ferma il backend, cancella il container MySQL con il suo volume
+# (docker compose down -v) e lo riavvia vuoto; il backend riapplica migrazioni e seed, quindi lo scenario della demo
+# (seed V106) cade sempre nella "prossima settimana" e non restano piani, fermi o richieste di prove precedenti.
+# Poi avvia solo quello che non risponde già e controlla che tutto funzioni davvero (login, modello caricato).
 #
-#   ./scripts/demo.sh                 avvia e controlla (richiesta letta con le regole, come nella demo)
+#   ./scripts/demo.sh                 database da capo, avvia e controlla (richiesta letta con le regole)
 #   ./scripts/demo.sh --llm           in più l'LLM locale che legge la richiesta (LM Studio, anche via LM Link)
 #   ./scripts/demo.sh --vuoto         database senza impianto (solo utenti e profili): l'impianto si carica dopo via API,
 #                             per esempio con ./scripts/impianto_llm.py
-#   ./scripts/demo.sh --check         controlla soltanto, non avvia niente (con --llm controlla anche l'LLM)
-#   Le opzioni si combinano: ./scripts/demo.sh --vuoto --llm
+#   ./scripts/demo.sh --tieni-db      NON ricrea il database: per riavviare un servizio caduto durante la demo
+#                             senza perdere il piano approvato e le segnalazioni
+#   ./scripts/demo.sh --check         controlla soltanto, non avvia e non cancella niente (con --llm controlla anche l'LLM)
+#   Le opzioni si combinano: ./scripts/demo.sh --vuoto --llm, ./scripts/demo.sh --llm --tieni-db
 #
 # Con --llm: server di LM Studio su :1234 (lo avvia con "lms server start"), modello LLM_MODEL (default
-# gemma-4-12b-it) e backend avviato con LLM_ENABLED=true. Se il backend acceso l'aveva avviato questo script nell'altro
-# modo, lo riavvia; se l'avevi avviato tu, lo dice e non lo tocca.
+# gemma-4-12b-it) e backend avviato con LLM_ENABLED=true. Con --tieni-db, se il backend acceso l'aveva avviato questo
+# script nell'altro modo, lo riavvia; se l'avevi avviato tu, lo dice e non lo tocca. Senza --tieni-db il backend acceso
+# viene sempre fermato, perché il database gli sparisce sotto.
 #
-# Non ricrea mai il database: se serve, lo dice e lascia il comando da lanciare a mano.
 # I log dei servizi avviati da qui sono in $LOGS (vedi sotto). I servizi restano accesi dopo la fine dello script.
 set -uo pipefail
 
@@ -30,14 +34,18 @@ LOGS="${TMPDIR:-/tmp}/flowsync-demo"
 CHECK_ONLY=false
 WITH_LLM=false
 EMPTY=false
+KEEP_DB=false
 for arg in "$@"; do
   case "$arg" in
-    --check) CHECK_ONLY=true ;;
-    --llm)   WITH_LLM=true ;;
-    --vuoto) EMPTY=true ;;
-    *) echo "Opzione sconosciuta: $arg (usa --check, --llm, --vuoto)"; exit 2 ;;
+    --check)    CHECK_ONLY=true ;;
+    --llm)      WITH_LLM=true ;;
+    --vuoto)    EMPTY=true ;;
+    --tieni-db) KEEP_DB=true ;;
+    *) echo "Opzione sconosciuta: $arg (usa --check, --llm, --vuoto, --tieni-db)"; exit 2 ;;
   esac
 done
+RESET_DB=true
+{ $CHECK_ONLY || $KEEP_DB; } && RESET_DB=false
 LLM_MODEL="${LLM_MODEL:-gemma-4-12b-it}"
 LMS="${LMS:-$HOME/.lmstudio/bin/lms}"
 MODE_FILE="$LOGS/backend.mode"    # come scripts/demo.sh ha avviato il backend: "llm" o "regole"
@@ -74,6 +82,22 @@ if ! docker ps >/dev/null 2>&1; then
     echo "  Docker non risponde: avvio OrbStack"
     open -a OrbStack
     wait_for 90 docker ps || fail "Docker non risponde dopo 90 s"
+  fi
+fi
+if $RESET_DB && docker ps >/dev/null 2>&1; then
+  echo "  database da capo (per tenerlo: --tieni-db)"
+  if lsof -tiTCP:8080 -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "  fermo il backend acceso: il database gli sparirebbe sotto"
+    kill $(lsof -tiTCP:8080 -sTCP:LISTEN) 2>/dev/null
+    wait_for 60 bash -c '! lsof -tiTCP:8080 -sTCP:LISTEN' || fail "il backend non si ferma (porta 8080)"
+    rm -f "$MODE_FILE"
+  fi
+  # down -v cancella container e volume; up --wait lo ricrea vuoto e aspetta che MySQL sia healthy.
+  # Migrazioni e seed li applica Flyway all'avvio del backend, qui sotto.
+  if (cd "$BACKEND" && docker compose down -v >/dev/null 2>&1 && docker compose up -d --wait >/dev/null 2>&1); then
+    ok "database cancellato e MySQL ripartito vuoto"
+  else
+    fail "non riesco a ricreare il database (cd code/backend && docker compose down -v && docker compose up -d)"
   fi
 fi
 if docker ps >/dev/null 2>&1; then
@@ -136,9 +160,7 @@ if [[ -n "$seed" ]]; then
   if [[ "$have_empty" != "$EMPTY" ]]; then
     if $EMPTY; then fail "il database contiene l'officina della demo, non quello vuoto"
     else fail "il database è quello vuoto (--vuoto), non l'officina della demo"; fi
-    echo "         per cambiare si ricrea il database, con il backend fermo:"
-    echo "         kill \$(lsof -tiTCP:8080 -sTCP:LISTEN); cd code/backend && docker compose down -v   (cancella tutti i dati)"
-    echo "         poi rilancia ./scripts/demo.sh con le stesse opzioni"
+    echo "         per cambiare rilancia ./scripts/demo.sh senza --tieni-db: ricrea il database (cancella tutti i dati)"
     exit 1
   fi
 fi
@@ -204,7 +226,7 @@ EOF
     ok "lo scenario cade nella prossima settimana (da lunedì $seed_mon)"
   else
     fail "lo scenario parte da lunedì $seed_mon, la \"prossima settimana\" di oggi parte da $demo_mon: il DB va ricreato"
-    echo "         con il backend fermo:  cd code/backend && docker compose down -v   (cancella tutti i dati di sviluppo)"
+    echo "         rilancia ./scripts/demo.sh senza --tieni-db: ricrea il database (cancella tutti i dati di sviluppo)"
   fi
   extra=$(sql "SELECT COUNT(*) FROM unavailability WHERE planning_request_id IS NOT NULL")
   approved=$(sql "SELECT COUNT(*) FROM plan WHERE status IN ('APPROVED','EXECUTING')")

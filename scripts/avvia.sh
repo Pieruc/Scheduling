@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Avvia tutto FlowSync: MySQL, servizio AI (M1 + M2), LLM (LM Studio), backend, frontend; poi apre il browser.
 #
-#   ./scripts/avvia.sh              database vuoto (solo utenti) + LLM: l'impianto lo carichi tu dal frontend
-#   ./scripts/avvia.sh officina     l'officina della demo del 18 dicembre (seed), con LLM
+#   ./scripts/avvia.sh              database vuoto (solo utenti) + LLM: l'impianto lo carichi tu dal frontend;
+#                                   il database resta tra un avvio e l'altro
+#   ./scripts/avvia.sh officina     l'officina della demo del 18 dicembre (seed), con LLM: ricrea il database da capo
+#                                   a ogni avvio, come ./scripts/demo.sh
 #   ./scripts/avvia.sh --senza-llm  senza LLM: la richiesta la leggono le regole (si combina: ./scripts/avvia.sh officina --senza-llm)
 #
 # Fa partire solo quello che non è già acceso e controlla che risponda (è ./scripts/demo.sh con le opzioni giuste).
@@ -11,13 +13,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."     # la cartella della repo (Scheduling/)
 
-opts=(--vuoto --llm)
+opts=(--vuoto --llm --tieni-db)
 for arg in "$@"; do
   case "$arg" in
-    officina)    opts=("${opts[@]/--vuoto}") ;;
+    officina)    opts=("${opts[@]/--vuoto}"); opts=("${opts[@]/--tieni-db}") ;;
     vuoto)       ;;
     --senza-llm) opts=("${opts[@]/--llm}") ;;
-    -h|--help)   sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help)   sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Opzione sconosciuta: $arg (vedi ./scripts/avvia.sh --help)"; exit 2 ;;
   esac
 done
