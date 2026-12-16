@@ -85,4 +85,39 @@ class PlanningContextTest {
         assertThat(PlanAssembler.objectiveWeights(Plan.Variant.FAST, sliders).get("makespan")).isGreaterThan(0.5);
         assertThat(PlanAssembler.objectiveWeights(Plan.Variant.ECONOMIC, sliders).get("setup")).isGreaterThan(0.5);
     }
+
+    @Test
+    void withoutTheCostObjectiveTheWeightsDoNotChange() {
+        // gli stessi di ECONOMIC_V1, BALANCED e FAST_V1 di POLICY_WEIGHTS in code/ai/dispatcher/portfolio.py
+        Map<String, Object> sliders = Map.of();
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.ECONOMIC, sliders, false))
+                .containsExactly(Map.entry("makespan", 0.095), Map.entry("weighted_tardiness", 0.238), Map.entry("setup", 0.667));
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.BALANCED, sliders, false))
+                .containsExactly(Map.entry("makespan", 0.167), Map.entry("weighted_tardiness", 0.417), Map.entry("setup", 0.417));
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.FAST, sliders, false))
+                .containsExactly(Map.entry("makespan", 0.667), Map.entry("weighted_tardiness", 0.238), Map.entry("setup", 0.095));
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.FAST, sliders))
+                .isEqualTo(PlanAssembler.objectiveWeights(Plan.Variant.FAST, sliders, false));
+    }
+
+    @Test
+    void withTheCostObjectiveEconomicIsCheapestAndFastIsFastest() {
+        Map<String, Object> sliders = Map.of("punctuality", 8, "setup", 4);
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.ECONOMIC, sliders, true)).containsExactly(Map.entry("cost", 1.0));
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.FAST, sliders, true)).containsExactly(Map.entry("makespan", 1.0));
+        assertThat(PlanAssembler.objectiveWeights(Plan.Variant.BALANCED, sliders, true))
+                .isEqualTo(PlanAssembler.objectiveWeights(Plan.Variant.BALANCED, sliders, false));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void hourlyCostsTravelOnlyWithTheCostObjective() {
+        List<Map<String, Object>> without = (List<Map<String, Object>>) context()
+                .problemSpec("REQ-0001-BALANCED", "FACTORY", Map.of("makespan", 1.0), null, 5000).get("resources");
+        assertThat(without).allSatisfy(r -> assertThat(r).doesNotContainKey("cost_per_hour"));
+        List<Map<String, Object>> with = (List<Map<String, Object>>) context()
+                .problemSpec("REQ-0001-ECONOMIC", "FACTORY", Map.of("cost", 1.0), null, 5000).get("resources");
+        assertThat(with.get(1).get("cost_per_hour")).isEqualTo(new BigDecimal("80"));      // CNC1
+        assertThat(with.get(3)).doesNotContainKey("cost_per_hour");                      // PAINT: costo non impostato
+    }
 }

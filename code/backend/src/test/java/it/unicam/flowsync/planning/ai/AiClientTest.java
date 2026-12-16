@@ -49,7 +49,7 @@ class AiClientTest {
         });
         server.start();
         AiProperties props = new AiProperties("http://127.0.0.1:" + server.getAddress().getPort(), null, 1000,
-                Duration.ofSeconds(1), 1, Duration.ofMillis(10), WINDOW, WAIT);
+                Duration.ofSeconds(1), 1, Duration.ofMillis(10), WINDOW, WAIT, null);
         client = new AiClient(RestClient.builder(), props);
     }
 

@@ -80,6 +80,11 @@ public class AiClient {
         return props.timeLimitMs();
     }
 
+    /** Vedi {@link AiProperties}: il servizio AI sa ottimizzare il costo in euro. */
+    public boolean costObjective() {
+        return props.costObjective();
+    }
+
     /**
      * {@code GET /health} del servizio AI (contratto B.3); null se non risponde. Usa un'attesa breve: serve alla
      * pagina sullo stato dei modelli, che non deve bloccarsi se il servizio è spento.

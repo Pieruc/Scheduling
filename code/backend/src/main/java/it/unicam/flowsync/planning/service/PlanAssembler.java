@@ -91,24 +91,39 @@ public class PlanAssembler {
 
     // ---------------------------------------------------------------- pesi
 
-    /**
-     * Pesi dell'obiettivo composto (chiavi del servizio AI) per ogni variante. BALANCED segue gli slider del
-     * pianificatore (puntualità -> ritardo pesato, setup -> setup, con una quota fissa di makespan); FAST privilegia il
-     * makespan; ECONOMIC privilegia pochi setup. Lo slider "straordinari" non ha ancora un termine nell'obiettivo:
-     * i piani restano dentro i turni.
-     */
+    /** Voci dell'obiettivo composto del servizio AI, nell'ordine in cui si scrivono nella ProblemSpec. */
+    public static final List<String> OBJECTIVE_KEYS = List.of("makespan", "weighted_tardiness", "setup", "cost");
+
+    /** Pesi della variante con il servizio AI che non conosce il costo in euro: vedi l'altro metodo. */
     public static Map<String, Double> objectiveWeights(Plan.Variant variant, Map<String, Object> sliders) {
+        return objectiveWeights(variant, sliders, false);
+    }
+
+    /**
+     * Pesi dell'obiettivo composto (chiavi del servizio AI) per ogni variante, normalizzati a somma 1. BALANCED segue
+     * gli slider del pianificatore (puntualità -> ritardo pesato, setup -> setup, con una quota fissa di makespan),
+     * sempre. Con {@code costObjective} (il servizio AI conosce la voce {@code cost}): ECONOMIC è il piano che costa
+     * meno in euro e FAST quello che finisce prima, ciascuno con una sola voce. Senza: FAST privilegia il makespan ed
+     * ECONOMIC pochi setup, come prima del 16 dicembre. Lo slider "straordinari" non ha ancora un termine
+     * nell'obiettivo: i piani restano dentro i turni.
+     */
+    public static Map<String, Double> objectiveWeights(Plan.Variant variant, Map<String, Object> sliders,
+                                                       boolean costObjective) {
         double punctuality = number(sliders, "punctuality", 5);
         double setup = number(sliders, "setup", 5);
         Map<String, Double> raw = switch (variant) {
             case BALANCED -> Map.of("makespan", 2.0, "weighted_tardiness", punctuality, "setup", setup);
-            case FAST -> Map.of("makespan", 7.0, "weighted_tardiness", Math.max(punctuality, 1) / 2, "setup", 1.0);
-            case ECONOMIC -> Map.of("makespan", 1.0, "weighted_tardiness", Math.max(punctuality, 1) / 2, "setup", 7.0);
+            case FAST -> costObjective ? Map.of("makespan", 1.0)
+                    : Map.of("makespan", 7.0, "weighted_tardiness", Math.max(punctuality, 1) / 2, "setup", 1.0);
+            case ECONOMIC -> costObjective ? Map.of("cost", 1.0)
+                    : Map.of("makespan", 1.0, "weighted_tardiness", Math.max(punctuality, 1) / 2, "setup", 7.0);
         };
         double sum = raw.values().stream().mapToDouble(Double::doubleValue).sum();
         Map<String, Double> out = new LinkedHashMap<>();
-        for (String k : List.of("makespan", "weighted_tardiness", "setup")) {
-            out.put(k, Math.round(raw.get(k) / sum * 1000) / 1000.0);
+        for (String k : OBJECTIVE_KEYS) {
+            if (raw.containsKey(k)) {
+                out.put(k, Math.round(raw.get(k) / sum * 1000) / 1000.0);
+            }
         }
         return out;
     }

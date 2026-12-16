@@ -157,7 +157,8 @@ public final class PlanningContext {
     }
 
     /**
-     * ProblemSpec del contratto B.1, con le chiavi in snake_case come le vuole il servizio AI.
+     * ProblemSpec del contratto B.1, con le chiavi in snake_case come le vuole il servizio AI. I costi orari
+     * ({@code cost_per_hour}, euro/ora) partono solo se i pesi contengono la voce {@code cost}.
      *
      * @param solver null = policy (o metodo di riserva); "ATC" / "EDD" = baseline richiesta esplicitamente
      */
@@ -184,6 +185,9 @@ public final class PlanningContext {
             m.put("capacity", 1);
             m.put("skills", r.skills());
             m.put("availability", windows);
+            if (weights != null && weights.containsKey("cost") && r.costPerHour() != null) {
+                m.put("cost_per_hour", r.costPerHour());          // solo dove serve: le altre spec restano identiche
+            }
             res.add(m);
         }
         spec.put("resources", res);

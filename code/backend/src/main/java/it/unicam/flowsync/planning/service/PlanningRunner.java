@@ -98,7 +98,7 @@ public class PlanningRunner {
             stage(id, "POLICY");
             List<Outcome> outcomes = new ArrayList<>();
             for (Plan.Variant v : VARIANTS) {
-                Map<String, Double> weights = PlanAssembler.objectiveWeights(v, prepared.sliders());
+                Map<String, Double> weights = PlanAssembler.objectiveWeights(v, prepared.sliders(), ai.costObjective());
                 Map<String, Object> spec = ctx.problemSpec(code + "-" + v, prepared.profile(), weights, null, ai.timeLimitMs());
                 outcomes.add(new Outcome(v, weights, ai.optimize(spec)));
             }

@@ -298,3 +298,31 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
 
 *Tesi:* `later/06_implementation` (interpretazione bilingue), `later/03_requirements` se il requisito della lingua
 della richiesta è elencato.
+
+## 16 dicembre 2026: piano economico = meno euro, piano rapido = finisce prima
+
+*(senza commit)*
+- Prima il piano ECONOMIC privilegiava i pochi setup e non i soldi: nella demo era il più caro dei tre (4.328 € contro
+  4.304 e 4.260), perché il costo in euro era solo un KPI calcolato dopo e il servizio AI non conosceva i costi orari.
+- Nuova impostazione `flowsync.ai.cost-objective` (`AI_COST_OBJECTIVE`, default `false`). Accesa:
+  - ECONOMIC chiede `{"cost": 1.0}`: il piano che costa meno in euro, senza guardare il resto;
+  - FAST chiede `{"makespan": 1.0}`: il piano che finisce prima, senza guardare i soldi;
+  - BALANCED non cambia: segue gli slider del pianificatore;
+  - le spec con la voce `cost` portano `resources[].cost_per_hour` (solo le risorse con un costo impostato).
+- Spenta, pesi e ProblemSpec restano byte per byte quelli di prima: il servizio AI di oggi rifiuta i campi che non
+  conosce (`cost_per_hour` → 422) e ignorerebbe la voce `cost`. Si accende quando il servizio AI la supporta
+  (contratto B.1 v1.3, proposta in `CONTRATTI_API.md`).
+- `PlanAssembler.objectiveWeights(variant, sliders, costObjective)`: normalizza solo le voci presenti
+  (`OBJECTIVE_KEYS` = makespan, ritardo pesato, setup, costo).
+- Test nuovi in `PlanningContextTest`: i pesi a interruttore spento sono esattamente quelli di `VARIANT_WEIGHTS` del
+  servizio AI; a interruttore acceso ECONOMIC e FAST hanno una sola voce e BALANCED non cambia; i costi orari partono
+  solo con la voce `cost`. `mvn test`: 124 verdi.
+
+- **Poi, lo stesso giorno: acceso di default** (`AI_COST_OBJECTIVE:true`), perché il servizio AI ora supporta la
+  voce `cost` (decisione P9 in `code/ai/docs/decisioni.md`). Prova sulla richiesta della demo: Economical 4.163 €
+  (il più basso; 6 commesse in ritardo), Balanced 4.304 € e Fast 4.260 € identici a prima, Fast il più rapido
+  (2,9 giorni). Il costo calcolato dal servizio AI (4.163,17 €) coincide con quello del backend. Ripianificazione con
+  la S1 ferma: nessun ritardo, Economical 4.070 €. `mvn test`: 124 verdi anche con l'interruttore acceso.
+
+*Tesi:* `later/05_architecture` (obiettivi dei tre piani), `later/06_implementation` (pesi delle varianti, contratto
+B v1.3). Il costo in euro diventa una voce dell'obiettivo, non più solo un KPI.

@@ -61,6 +61,9 @@ flowsync:
     retry-backoff: PT0.5S              # attesa tra un tentativo e l'altro
     breaker-window: 20                 # circuit breaker: apre al 50% di errori sulle ultime 20 chiamate
     breaker-wait: PT30S                # ... e riprova dopo 30 s
+    # Piano economico = meno euro, piano rapido = finisce prima (contratto B.1 v1.3, voce "cost" e cost_per_hour).
+    # false solo con un servizio AI di prima del 16/12/2026, che rifiuterebbe cost_per_hour.
+    cost-objective: ${AI_COST_OBJECTIVE:true}
   llm:
     # LLM locale che legge il testo della richiesta (A.4), API compatibile OpenAI (LM Studio, Ollama).
     # Spento di default: la richiesta la leggono le regole, come nella demo.
