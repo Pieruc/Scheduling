@@ -29,6 +29,9 @@ class Resource(_Model):
     # Finestre [inizio, fine) in minuti. None = sempre disponibile
     # (i benchmark non hanno calendari).
     availability: list[tuple[int, int]] | None = None
+    # Costo in euro per ora di lavorazione (contratto B.1 v1.3). None = la risorsa non costa niente
+    # (i benchmark e le istanze generate non hanno costi).
+    cost_per_hour: float | None = Field(None, ge=0)
 
 
 class Job(_Model):

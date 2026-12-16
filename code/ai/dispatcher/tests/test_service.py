@@ -230,3 +230,16 @@ def test_load_policy_needs_a_loader(tmp_path):
     (tmp_path / "meta.json").write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError):
         service.load_policy(tmp_path)
+
+
+def test_hourly_costs_choose_the_cheaper_mill():
+    """CNC1 (180 min a 80 €/h = 240 €) finisce prima; CNC2 (150 min a 72 €/h = 180 €) è ferma fino a 480."""
+    costs = {"LASER": 65, "CNC1": 80, "CNC2": 72}
+    resources = [{**r, "cost_per_hour": costs[r["id"]]} if r["id"] in costs else r for r in SPEC["resources"]]
+    eco = client.post("/optimize", json=spec(resources=resources, objective_weights={"cost": 1.0}))
+    assert eco.status_code == 200
+    mill = {a["activity_id"]: a["resource_ids"] for a in eco.json()["assignments"]}["F"]
+    assert mill == ["CNC2"]
+    assert eco.json()["kpis"]["total_cost"] == 310.0          # 120 min di LASER (130 €) + 150 di CNC2 (180 €)
+    fast = client.post("/optimize", json=spec(resources=resources, objective_weights={"makespan": 1.0}))
+    assert {a["activity_id"]: a["resource_ids"] for a in fast.json()["assignments"]}["F"] == ["CNC1"]

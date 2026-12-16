@@ -31,6 +31,9 @@ class Kpis(_Model):
     late_jobs: int
     total_setup_min: int
     avg_utilization: float
+    # euro: minuti di lavorazione * cost_per_hour / 60 su ogni risorsa del modo (setup esclusi),
+    # come il costo stimato del backend (PlanKpis). Default 0 per i KPI salvati prima del 16/12/2026.
+    total_cost: float = 0.0
 
 
 class PlanResult(_Model):
@@ -54,8 +57,11 @@ def compute_kpis(inst: Instance, assignments: list[Assignment],
     - ``weighted_tardiness`` e ``late_jobs`` contano solo i job con ``due_min``.
     - ``avg_utilization``: media sulle risorse di tempo di lavorazione /
       (capacità * makespan). I setup non contano come lavorazione.
+    - ``total_cost``: euro, minuti di lavorazione * ``cost_per_hour`` / 60 su ogni risorsa
+      del modo; i setup non contano.
     """
     job_of = {a.id: a.job_id for a in inst.activities}
+    rate = {r.id: r.cost_per_hour or 0.0 for r in inst.resources}
     job_end: dict[str, int] = {}
     busy: dict[str, int] = defaultdict(int)
     for asg in assignments:
@@ -63,6 +69,7 @@ def compute_kpis(inst: Instance, assignments: list[Assignment],
         job_end[job] = max(job_end.get(job, 0), asg.end_min)
         for rid in asg.resource_ids:
             busy[rid] += asg.end_min - asg.start_min
+    total_cost = sum(minutes * rate.get(rid, 0.0) for rid, minutes in busy.items()) / 60
 
     makespan = max((a.end_min for a in assignments), default=0)
     weighted, late = 0.0, 0
@@ -80,4 +87,4 @@ def compute_kpis(inst: Instance, assignments: list[Assignment],
         util = 0.0
     return Kpis(makespan_min=makespan, weighted_tardiness=round(weighted, 4),
                 late_jobs=late, total_setup_min=total_setup_min,
-                avg_utilization=round(util, 4))
+                avg_utilization=round(util, 4), total_cost=round(total_cost, 2))

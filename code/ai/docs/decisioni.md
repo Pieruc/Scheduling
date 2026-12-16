@@ -499,3 +499,33 @@ FastAPI risponde da più thread.
 Quando vince una regola la risposta è `OK` e non `FALLBACK`: il servizio ha funzionato come
 previsto e il piano è il migliore trovato. Con `allow_fallback = false` gli ultimi due casi
 rispondono 503.
+
+**P9 – Piano economico = meno euro, piano rapido = finisce prima** (16 dicembre 2026, deciso da Alessio;
+modifica fatta da Alessio anche nella parte di Leonardo, da rivedere con lui). Nella demo il piano ECONOMIC era il
+più caro dei tre (4.328 € contro 4.304 e 4.260): i suoi pesi premiavano i pochi setup e il costo in euro non era
+nell'obiettivo.
+
+- Contratto B.1 v1.3: `resources[].cost_per_hour` (euro/ora, facoltativo) e la voce `cost` negli
+  `objective_weights`. Il backend manda ECONOMIC = `{"cost": 1}`, FAST = `{"makespan": 1}`, BALANCED come prima.
+- `Kpis.total_cost` (default 0): minuti di lavorazione * `cost_per_hour` / 60 su ogni risorsa del modo, setup
+  esclusi; coincide con il costo stimato del backend (`PlanKpis`), verificato sulla richiesta della demo
+  (4.163,17 € nel servizio, 4.163 € nel backend). Scala della voce `cost` in `objective.scales`: `min_cost`, il
+  piano con ogni attività sul suo modo meno caro (1 se nessuna risorsa ha un costo).
+- `rules.make_cheapest(order, k, tolerance_min)`: ogni attività sul modo meno caro tra quelli che finiscono al
+  massimo `tolerance_min` minuti dopo il più rapido; ordine EDD o ATC. Il costo non dipende dall'ordine, ma il
+  minimo assoluto (`tolerance_min = None`) nella demo esce dall'orizzonte: la CNC 2 da sola non regge il carico
+  della settimana (INFEASIBLE con tolleranza illimitata e con 960 min). Il portafoglio prova le tolleranze
+  `CHEAPEST_TOLERANCES_MIN` (∞, 960, 480, 240, 120, 60) con EDD e ATC k=1, 2, **solo se i pesi hanno la voce
+  `cost`**: per le altre richieste i piani candidati non cambiano. 18 piani in più, ~0,1 s.
+- Portafoglio: a parità di costo composto vince il ritardo pesato più basso (ECONOMIC e FAST hanno una sola voce e
+  pareggiano spesso), poi il primo provato. Niente piccolo peso sul ritardo: con le scale normalizzate anche 0,01
+  supererebbe la differenza di costo tra i piani (2–4%).
+- `VARIANT_WEIGHTS` = i pesi nuovi (servono a `m2/evaluate.py`); i piani in più della policy usano
+  `POLICY_WEIGHTS`, che tiene **anche i pesi di prima** (ECONOMIC_V1, FAST_V1). Togliendoli il BALANCED della demo
+  passava da 2 a 3 commesse in ritardo (13,8 h invece di 14,6 h ma con una commessa in più), perché il suo piano
+  migliore veniva dalla policy costruita con i vecchi pesi dell'ECONOMIC. Con entrambi, BALANCED e FAST della demo
+  sono identici a prima.
+- La policy M2 non conosce il costo: `features.py` legge solo i pesi di makespan, ritardo e setup (con `{"cost": 1}`
+  li vede a 0). Il piano ECONOMIC viene quasi sempre da `make_cheapest` (nella demo: EDD con tolleranza 480 min,
+  4.163 € contro 4.260 del FAST, 6 commesse in ritardo). Rendere la policy consapevole del costo (feature e nuovo
+  addestramento) e far ottimizzare il costo al teacher CP-SAT sono passi successivi.

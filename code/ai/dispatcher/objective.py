@@ -1,6 +1,6 @@
 """Obiettivo composto: un solo numero per confrontare piani di solutori diversi.
 
-``cost = somma_k  w_k * KPI_k / scala_k``  con k in makespan, ritardo pesato, setup.
+``cost = somma_k  w_k * KPI_k / scala_k``  con k in makespan, ritardo pesato, setup, costo in euro.
 
 I pesi ``w_k`` sono gli ``objective_weights`` dell'istanza (i benchmark non li
 hanno: obiettivo implicito = solo makespan). Le scale rendono i tre termini
@@ -10,7 +10,9 @@ stesso piano ha sempre lo stesso costo:
 
 - makespan: lower bound del makespan (cammino critico o carico per risorsa);
 - ritardo pesato: somma dei pesi dei job con due date * durata media;
-- setup: numero di attività * setup medio.
+- setup: numero di attività * setup medio;
+- costo in euro: il piano più economico possibile, ogni attività sul suo modo meno caro
+  (``min_cost``); 1 se nessuna risorsa ha un costo.
 
 Un costo vicino a 1 significa "ogni termine pesa circa quanto la sua scala".
 Lo usano il teacher CP-SAT (come funzione da minimizzare) e la valutazione.
@@ -25,13 +27,13 @@ from .plan import Assignment, Kpis
 from .schema import Instance
 
 KPI_OF = {"makespan": "makespan_min", "weighted_tardiness": "weighted_tardiness",
-          "setup": "total_setup_min"}
+          "setup": "total_setup_min", "cost": "total_cost"}
 
 
 def weights(inst: Instance) -> dict[str, float]:
     """Pesi degli obiettivi, con le chiavi di ``KPI_OF`` (default: solo makespan)."""
     if not inst.objective_weights:
-        return {"makespan": 1.0, "weighted_tardiness": 0.0, "setup": 0.0}
+        return {"makespan": 1.0, "weighted_tardiness": 0.0, "setup": 0.0, "cost": 0.0}
     return {k: float(inst.objective_weights.get(k, 0.0)) for k in KPI_OF}
 
 
@@ -79,6 +81,27 @@ def makespan_lower_bound(inst: Instance) -> int:
     return max(critical, int(by_resource), 1)
 
 
+def rates(inst: Instance) -> dict[str, float]:
+    """Euro all'ora di ogni risorsa (0 se non ha un costo)."""
+    return {r.id: r.cost_per_hour or 0.0 for r in inst.resources}
+
+
+def mode_cost(rate: dict[str, float], resource_ids, duration_min: int | None) -> float:
+    """Euro di un modo: durata * somma dei costi orari delle sue risorse / 60."""
+    return (duration_min or 0) * sum(rate.get(rid, 0.0) for rid in resource_ids) / 60
+
+
+def min_cost(inst: Instance) -> float:
+    """Costo del piano più economico possibile: ogni attività sul suo modo meno caro.
+
+    Il costo in euro non dipende dall'ordine delle attività (i setup non costano), quindi
+    questo è il minimo esatto, se l'orizzonte lo permette.
+    """
+    rate = rates(inst)
+    return sum(min((mode_cost(rate, m.resource_ids, m.duration_min) for m in a.modes
+                    if m.duration_min is not None), default=0.0) for a in inst.activities)
+
+
 def scales(inst: Instance) -> dict[str, float]:
     dur = [d for d in _min_durations(inst).values() if d > 0]
     p_mean = mean(dur) if dur else 1.0
@@ -88,6 +111,7 @@ def scales(inst: Instance) -> dict[str, float]:
         "makespan": float(makespan_lower_bound(inst)),
         "weighted_tardiness": max(due_weight * p_mean, 1.0),
         "setup": max(len(inst.activities) * setup, 1.0),
+        "cost": min_cost(inst) or 1.0,
     }
 
 

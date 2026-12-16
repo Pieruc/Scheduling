@@ -56,8 +56,8 @@ def test_variant_weights_are_tried_when_they_differ():
     inst = with_weights(generate_instance(FACTORY, 5), VARIANT_WEIGHTS["BALANCED"])
     choice = choose(inst, lambda: edd)
     policies = [n for n in choice.costs if n.startswith("POLICY")]
-    # i pesi della richiesta sono quelli di BALANCED: si provano solo le altre due varianti
-    assert policies == ["POLICY", "POLICY@ECONOMIC", "POLICY@FAST"]
+    # i pesi della richiesta sono quelli di BALANCED: si provano tutti gli altri di POLICY_WEIGHTS
+    assert policies == ["POLICY", "POLICY@ECONOMIC_V1", "POLICY@FAST_V1", "POLICY@FAST", "POLICY@ECONOMIC"]
 
 
 def test_a_broken_policy_is_reported_and_the_rules_answer():

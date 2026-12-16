@@ -152,13 +152,15 @@ def test_variant_check_rule_that_ignores_weights():
     assert m["instances"] == 2 and m["infeasible"] == 0
     assert m["not_all_equal"] == 0 and m["all_distinct"] == 0 and m["own_best"] == 1.0
     assert set(res) == {"FACTORY", "PA", "ALL"}
-    assert all(m[f"gap_vs_best_rule_{v}"] >= 0 for v in VARIANT_WEIGHTS)
+    # le istanze generate non hanno costi orari: per ECONOMIC ({"cost": 1}) il rapporto non c'è
+    assert m["gap_vs_best_rule_ECONOMIC"] is None
+    assert all(m[f"gap_vs_best_rule_{v}"] >= 0 for v in ("BALANCED", "FAST"))
 
 
 def test_variant_weights_match_backend_formula():
-    """Stessa formula di PlanAssembler.objectiveWeights con i cursori a 5."""
+    """Stessa formula di PlanAssembler.objectiveWeights (AI_COST_OBJECTIVE=true) con i cursori a 5."""
     from m2.evaluate import VARIANT_WEIGHTS
-    raw = {"BALANCED": (2, 5, 5), "FAST": (7, 2.5, 1), "ECONOMIC": (1, 2.5, 7)}
-    for v, r in raw.items():
-        expected = [round(x / sum(r) * 1000) / 1000 for x in r]
-        assert list(VARIANT_WEIGHTS[v].values()) == expected
+    r = (2, 5, 5)
+    assert list(VARIANT_WEIGHTS["BALANCED"].values()) == [round(x / sum(r) * 1000) / 1000 for x in r]
+    assert VARIANT_WEIGHTS["ECONOMIC"] == {"cost": 1.0}
+    assert VARIANT_WEIGHTS["FAST"] == {"makespan": 1.0}
