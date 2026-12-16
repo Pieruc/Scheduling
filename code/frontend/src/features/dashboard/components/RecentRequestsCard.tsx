@@ -63,9 +63,11 @@ export function RecentRequestsCard() {
           <Column header={m.created} body={(r: PlanRequest) => formatDateTime(r.createdAt)} />
           <Column
             header={m.generatedBy}
-            body={(r: PlanRequest) =>
-              r.plans[0] ? solverLabel(r.plans[0].solver, r.plans[0].modelVersion) : '—'
-            }
+            body={(r: PlanRequest) => {
+              // il piano raccomandato (Bilanciato): l'Economico può venire da una regola
+              const p = r.plans.find((x) => x.id === r.recommendedPlanId) ?? r.plans[0]
+              return p ? solverLabel(p.solver, p.modelVersion) : '—'
+            }}
           />
           <Column
             header={m.totalDuration}

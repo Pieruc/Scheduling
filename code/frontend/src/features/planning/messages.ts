@@ -30,11 +30,11 @@ export const planningMessages = defineMessages(
     whatYouGetIntro:
       'Three plans that respect every constraint, with different trade-offs between time and cost:',
     variantA: 'A · Economical',
-    variantAText: ': the slowest, lowest cost, no overtime.',
+    variantAText: ': the lowest cost in euros, whatever the timing.',
     variantB: 'B · Balanced',
     variantBText: ': the trade-off driven by the weights you choose.',
     variantC: 'C · Fast',
-    variantCText: ': finishes sooner, but uses overtime and costs more.',
+    variantCText: ': finishes as soon as possible, whatever the cost.',
     whatYouGetOutro:
       'Every request is also compared with the classic ATC and EDD rules, to see how much the AI adds. No plan is applied until you approve it.',
     // Interpretazione
@@ -63,7 +63,7 @@ export const planningMessages = defineMessages(
     weightsTitle: 'How much each objective counts',
     weightsNoteBefore: 'The weights drive the ',
     weightsNoteBalanced: 'Balanced',
-    weightsNoteAfter: ' plan; Economical and Fast stay the two extremes.',
+    weightsNoteAfter: ' plan; Economical looks only at cost and Fast only at the finish time.',
     missingTitle: (n: number) =>
       `Before planning I need ${n === 1 ? '1 piece of data' : `${n} pieces of data`}`,
     answer: 'Answer this question.',
@@ -98,11 +98,11 @@ export const planningMessages = defineMessages(
     whatYouGetIntro:
       'Tre piani che rispettano tutti i vincoli, con compromessi diversi tra tempo e costo:',
     variantA: 'A · Economico',
-    variantAText: ': il più lento, costo minimo, niente straordinari.',
+    variantAText: ': il costo più basso in euro, senza guardare i tempi.',
     variantB: 'B · Bilanciato',
     variantBText: ': il compromesso guidato dai pesi che scegli.',
     variantC: 'C · Veloce',
-    variantCText: ': chiude prima, ma usa straordinari e costa di più.',
+    variantCText: ': finisce il prima possibile, senza guardare i costi.',
     whatYouGetOutro:
       'Ogni richiesta viene confrontata anche con le regole classiche ATC ed EDD, per vedere quanto aggiunge l’AI. Nessun piano viene applicato finché non lo approvi.',
     punctuality: 'Puntualità',
@@ -130,7 +130,7 @@ export const planningMessages = defineMessages(
     weightsTitle: 'Quanto conta ogni obiettivo',
     weightsNoteBefore: 'I pesi guidano il piano ',
     weightsNoteBalanced: 'Bilanciato',
-    weightsNoteAfter: '; Economico e Veloce restano i due estremi.',
+    weightsNoteAfter: '; Economico guarda solo il costo e Veloce solo la fine.',
     missingTitle: (n: number) =>
       `Prima di pianificare mi ${n === 1 ? 'serve 1 dato' : `servono ${n} dati`}`,
     answer: 'Rispondi a questa domanda.',

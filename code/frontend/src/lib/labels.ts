@@ -104,14 +104,14 @@ export const ORDER_STATUS = localized<OrderStatus, Labelled>({
 export const VARIANT_INFO = localized<PlanVariant, { letter: string; tagline: string; tone: Tone }>(
   {
     en: {
-      ECONOMIC: { letter: 'A', tagline: 'Slower · cheaper', tone: 'green' },
+      ECONOMIC: { letter: 'A', tagline: 'Cheapest', tone: 'green' },
       BALANCED: { letter: 'B', tagline: 'Trade-off', tone: 'blue' },
-      FAST: { letter: 'C', tagline: 'Faster · more expensive', tone: 'amber' },
+      FAST: { letter: 'C', tagline: 'Fastest', tone: 'amber' },
     },
     it: {
-      ECONOMIC: { letter: 'A', tagline: 'Più lento · più economico', tone: 'green' },
+      ECONOMIC: { letter: 'A', tagline: 'Il più economico', tone: 'green' },
       BALANCED: { letter: 'B', tagline: 'Compromesso', tone: 'blue' },
-      FAST: { letter: 'C', tagline: 'Più veloce · più costoso', tone: 'amber' },
+      FAST: { letter: 'C', tagline: 'Il più veloce', tone: 'amber' },
     },
   },
 )

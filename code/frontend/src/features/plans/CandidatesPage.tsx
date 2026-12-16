@@ -83,7 +83,8 @@ export function CandidatesPage() {
   const recommended = request.plans.find((p) => p.id === request.recommendedPlanId)
   const approvedPlan = request.plans.find((p) => p.status === 'APPROVED')
   const approved = approvedPlan?.variant ? VARIANT_LABEL[approvedPlan.variant] : approvedPlan?.id
-  const policyPlan = request.plans[0]
+  // il piano raccomandato (Bilanciato): l'Economico può venire da una regola, perché cerca solo il costo
+  const policyPlan = recommended ?? request.plans[0]
 
   return (
     <>
