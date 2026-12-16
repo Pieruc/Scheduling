@@ -172,6 +172,20 @@ class PlanningApiTest extends AbstractApiTest {
                         org.hamcrest.Matchers.startsWith("Nessuna commessa nominata nella richiesta"))));
     }
 
+    @Test
+    void aRequestInEnglishIsReadByTheRules() throws Exception {
+        order("P-951", "2027-01-12T17:00:00+01:00");
+        order("P-952", "2027-01-13T17:00:00+01:00");
+        mvc.perform(post("/api/v1/plan-requests/interpret").header(AUTH, bearer("pianificatore"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Plan P-951 to P-952 next week, avoid overtime and keep the deadlines\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderIds", hasSize(2)))
+                .andExpect(jsonPath("$.weights.overtime").value(8))
+                .andExpect(jsonPath("$.weights.punctuality").value(9))
+                .andExpect(jsonPath("$.preferences[0]").value(org.hamcrest.Matchers.startsWith("Periodo letto dalla richiesta")));
+    }
+
     private static final String HORIZON ="\"horizonStart\":\"2027-01-11T08:00:00+01:00\",\"horizonEnd\":\"2027-01-15T17:00:00+01:00\"";
 
     @Test

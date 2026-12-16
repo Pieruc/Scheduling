@@ -226,7 +226,7 @@ La generazione è **asincrona**: la richiesta risponde subito 202 e il frontend 
 
 | Metodo | Path | Ruoli | Descrizione |
 |--------|------|-------|-------------|
-| POST | `/plan-requests/interpret` | PLANNER | L'LLM legge la richiesta scritta a parole e propone i parametri |
+| POST | `/plan-requests/interpret` | PLANNER | L'LLM legge la richiesta scritta a parole, in italiano o in inglese, e propone i parametri (testi della risposta in italiano) |
 | POST | `/plan-requests` | PLANNER | Nuova richiesta -> `202 Accepted` + `Location` |
 | GET | `/plan-requests?limit=&q=&status=&from=` | tutti | Elenco richieste, dalla più recente, con i loro piani |
 | GET | `/plan-requests/{id}` | tutti | Stato, fase, 3 piani, confronto con ATC/EDD (polling) |

@@ -278,3 +278,23 @@ Segnalate da Mattia dopo aver provato tutte le aree del frontend sul backend rea
   la deve scrivere la pubblicazione di M1, come fa quella di M2 (`model_version.sql`): da dire a Leonardo.
 
 *Tesi:* `later/06_implementation` (dominio diverso caricato senza toccare il codice).
+
+## 16 dicembre 2026: richieste anche in inglese
+
+*(senza commit)*
+- `POST /plan-requests/interpret` legge la richiesta in **italiano o in inglese**, con le regole e con l'LLM.
+- Regole: `InterpretService.fromEnglish` riscrive le espressioni di tempo inglesi nelle forme italiane che il parser
+  già riconosce («from tuesday to next friday» → «da martedì a venerdì prossimo», «by december 18th» → «entro 18
+  dicembre», «from 15 to 17 december» e «december 15-17» → «dal 15 al 17 dicembre», «next week», «this week», «end of
+  the week/month», «today», «tomorrow»). Le date in cifre restano giorno/mese, come in italiano. Parole chiave dei pesi
+  anche in inglese: *overtime*, *extra hours*; *on time*, *deadline*, *due date*, *late*, *delay*, *urgent*, *asap*;
+  *setup*, *changeover*. Intervalli di codici anche con *to* e *through* («C-101 to C-104»).
+- LLM: il prompt dice che la richiesta può essere in italiano o in inglese e il calendario dà ogni giorno nelle due
+  lingue («2026-12-11 venerdì 11 dicembre 2026 (domani) / Friday 11 December 2026 (tomorrow)»). Non ancora provato con
+  Gemma 4 su richieste in inglese.
+- Le risposte (periodo, vincoli, preferenze, domande) restano in italiano, come l'interfaccia.
+- Test nuovi: `InterpretEnglishTest` (5) e `PlanningApiTest.aRequestInEnglishIsReadByTheRules`; `LlmReaderTest`
+  controlla il calendario bilingue. `mvn test`: 121 verdi.
+
+*Tesi:* `later/06_implementation` (interpretazione bilingue), `later/03_requirements` se il requisito della lingua
+della richiesta è elencato.

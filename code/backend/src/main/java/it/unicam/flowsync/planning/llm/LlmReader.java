@@ -26,7 +26,8 @@ import java.util.Map;
  * Legge il testo della richiesta con un LLM locale e ne estrae solo l'<b>intenzione</b>: commesse, periodo e tre
  * preferenze. Vincoli, scadenze, fermi e dati mancanti restano calcolati dal backend sul database, così l'LLM non può
  * inventare un vincolo. Un modello piccolo sbaglia i conti sulle date: il prompt gli dà un calendario già calcolato e
- * l'elenco delle commesse, e gli chiede di scegliere da lì. La risposta è vincolata a uno schema JSON; chi la usa
+ * l'elenco delle commesse, e gli chiede di scegliere da lì. La richiesta può essere in italiano o in inglese: il
+ * calendario dà ogni giorno in tutte e due le lingue. La risposta è vincolata a uno schema JSON; chi la usa
  * ({@code InterpretService}) la ricontrolla campo per campo e, se qualcosa non va, torna alle regole.
  */
 @Component
@@ -34,6 +35,7 @@ public class LlmReader {
 
     private static final Logger log = LoggerFactory.getLogger(LlmReader.class);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ITALIAN);
+    private static final DateTimeFormatter DAY_EN = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ENGLISH);
     private static final int CALENDAR_DAYS = 28;
     private static final java.util.Set<String> OPEN = java.util.Set.of("DRAFT", "READY");   // le pianificabili
 
@@ -54,7 +56,7 @@ public class LlmReader {
     }
 
     static final String SYSTEM = """
-            Leggi una richiesta di pianificazione scritta in italiano da un pianificatore di produzione e rispondi \
+            Leggi una richiesta di pianificazione scritta in italiano o in inglese da un pianificatore di produzione e rispondi \
             solo con un oggetto JSON con questi campi:
             - orderIds: i codici delle commesse da pianificare, scelti SOLO dall'elenco delle commesse; una \
             commessa si può nominare anche con la descrizione o il cliente. Se la richiesta non nomina commesse \
@@ -140,12 +142,13 @@ public class LlmReader {
         for (int i = 0; i < CALENDAR_DAYS; i++) {
             LocalDate d = today.plusDays(i);
             s.append("- ").append(d).append(" ").append(d.format(DAY)).append(i == 0 ? " (oggi)" : i == 1 ? " (domani)" : "")
-                    .append("\n");
+                    .append(" / ").append(d.format(DAY_EN)).append(i == 0 ? " (today)" : i == 1 ? " (tomorrow)" : "").append("\n");
         }
         LocalDate friday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY));
         LocalDate monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         s.append("\"questa settimana\" = da ").append(today).append(" a ").append(friday.isBefore(today) ? today : friday)
-                .append("; \"prossima settimana\" = da ").append(monday).append(" a ").append(monday.plusDays(4)).append(".\n");
+                .append("; \"prossima settimana\" = da ").append(monday).append(" a ").append(monday.plusDays(4))
+                .append(". In inglese: \"this week\" e \"next week\".\n");
         s.append("Commesse (codice: stato, descrizione, cliente):\n");
         orders.forEach(o -> s.append("- ").append(o.code()).append(": ")
                 .append(OPEN.contains(o.status()) ? "aperta" : "non aperta (" + o.status() + ")")

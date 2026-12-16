@@ -44,7 +44,9 @@ import java.util.regex.Pattern;
  * {@code POST /plan-requests/interpret} (contratto A.4). Per la demo è a <b>regole</b>, senza LLM: riconosce i codici
  * delle commesse (anche intervalli come "C-101…C-104" e minuscole), il periodo ({@link #period}: "da oggi a venerdì
  * prossimo", "dal 1 al 5 dicembre", "prossima settimana"…) e parole chiave sui pesi (straordinari, puntualità,
- * setup). Le commesse già pianificate entrano se la richiesta copre tutto il loro piano ({@link PlannedOrders}).
+ * setup). La richiesta può essere in italiano o in inglese: le espressioni di tempo inglesi si riscrivono in quelle
+ * italiane ({@link #fromEnglish}) e le parole chiave ci sono in tutte e due le lingue; le risposte restano in italiano,
+ * come l'interfaccia. Le commesse già pianificate entrano se la richiesta copre tutto il loro piano ({@link PlannedOrders}).
  * Propone le domande per i dati mancanti (scadenze). La risposta ha la forma del contratto, quindi un LLM potrà sostituire queste regole
  * senza cambiare il frontend.
  * <p>
@@ -61,7 +63,8 @@ public class InterpretService {
     private static final LocalTime DAY_START = LocalTime.of(8, 0);
     private static final LocalTime DAY_END = LocalTime.of(17, 0);
     private static final Pattern RANGE = Pattern.compile(
-            "\\b([A-Z]{1,4})-(\\d+)\\s*(?:…|\\.\\.\\.|–|—|-|\\ba\\b|fino a)\\s*\\1-(\\d+)\\b", Pattern.CASE_INSENSITIVE);
+            "\\b([A-Z]{1,4})-(\\d+)\\s*(?:…|\\.\\.\\.|–|—|-|\\ba\\b|fino a|\\bto\\b|\\bthrough\\b)\\s*\\1-(\\d+)\\b",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern CODE = Pattern.compile("\\b[A-Z]{1,4}-\\d+\\b", Pattern.CASE_INSENSITIVE);
 
     // periodo: "da oggi a venerdì prossimo", "dal 1/12 al 4/12", "dal 1 al 5 dicembre", "entro il 10 dicembre"
@@ -77,6 +80,41 @@ public class InterpretService {
     private static final Pattern DAY_RANGE = Pattern.compile(
             "\\bdal\\s+(\\d{1,2})\\s+al\\s+(\\d{1,2})\\s+(" + MONTHS + ")(?:\\s+(\\d{4}))?", Pattern.UNICODE_CHARACTER_CLASS);
     private static final List<String> MONTH_LIST = List.of(MONTHS.split("\\|"));
+
+    // inglese: le espressioni di tempo si riscrivono nelle forme italiane qui sopra, così le regole restano una sola
+    private static final String EN_DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
+    private static final List<String> EN_DAY_LIST = List.of(EN_DAYS.split("\\|"));
+    private static final List<String> IT_DAY_LIST = List.of("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato",
+            "domenica");
+    private static final String EN_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
+    private static final List<String> EN_MONTH_LIST = List.of(EN_MONTHS.split("\\|"));
+    private static final String EN_UNTIL = "(?:-|–|to|until|till|through)";
+    private static final Pattern EN_ORDINAL = Pattern.compile("\\b(\\d{1,2})(?:st|nd|rd|th)\\b");
+    // "december 15", "december 15 to 17", "december 15, 2026"
+    private static final Pattern EN_MONTH_FIRST = Pattern.compile("\\b(" + EN_MONTHS + ")\\s+(\\d{1,2})\\b(?:\\s*" + EN_UNTIL
+            + "\\s*(\\d{1,2})\\b)?(?:,?\\s+(\\d{4})\\b)?");
+    // "from 15 to 17 december", "15-17 december"
+    private static final Pattern EN_DAY_RANGE = Pattern.compile("\\b(?:from\\s+)?(\\d{1,2})\\s*" + EN_UNTIL + "\\s*(\\d{1,2})\\s+(?:of\\s+)?("
+            + EN_MONTHS + ")\\b");
+    // "15 december", "15 of december"
+    private static final Pattern EN_DAY_FIRST = Pattern.compile("\\b(\\d{1,2})\\s+(?:of\\s+)?(" + EN_MONTHS + ")\\b");
+    private static final Pattern EN_NEXT_DAY = Pattern.compile("\\bnext\\s+(" + EN_DAYS + ")\\b");
+    private static final Pattern EN_DAY = Pattern.compile("\\b(?:this\\s+|on\\s+)?(" + EN_DAYS + ")\\b");
+    private static final List<String[]> EN_WORDS = List.of(
+            new String[]{"\\b(?:the\\s+)?day\\s+after\\s+tomorrow\\b", "dopodomani"},
+            new String[]{"\\btomorrow\\b", "domani"},
+            new String[]{"\\btoday\\b", "oggi"},
+            new String[]{"\\bend\\s+of\\s+(?:the\\s+)?next\\s+week\\b", "fine settimana prossima"},
+            new String[]{"\\bend\\s+of\\s+(?:the\\s+|this\\s+)?week\\b", "fine settimana"},
+            new String[]{"\\bend\\s+of\\s+(?:the\\s+|this\\s+)?month\\b", "fine mese"},
+            new String[]{"\\bnext\\s+week\\b", "prossima settimana"},
+            new String[]{"\\bthis\\s+week\\b", "questa settimana"},
+            new String[]{"\\bthe\\s+", ""},
+            new String[]{"\\bstarting\\s+(?:from|on)\\b|\\bstarting\\b|\\bbeginning\\b", "a partire da"},
+            new String[]{"\\bfrom\\b", "da"},
+            new String[]{"\\buntil\\b|\\btill\\b|\\bthrough\\b|\\bup\\s+to\\b", "fino a"},
+            new String[]{"\\bby\\b", "entro"},
+            new String[]{"\\bto\\b", "a"});
     private static final DateTimeFormatter WHEN_TEXT = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ITALIAN);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("H:mm", Locale.ITALIAN);
@@ -225,9 +263,14 @@ public class InterpretService {
             punctuality = scaled(w.get("weightedTardiness"), punctuality);
             setup = scaled(w.get("setup"), setup);
         }
-        boolean avoidOvertime = reading != null ? reading.avoidOvertime() : lower.contains("straordinar");
-        boolean onTime = reading != null ? reading.onTime() : lower.matches("(?s).*(puntual|in tempo|scadenz|ritard|urgent).*");
-        boolean fewSetups = reading != null ? reading.fewSetups() : lower.matches("(?s).*(setup|cambi|attrezzaggi).*");
+        // parole chiave in italiano e in inglese
+        boolean avoidOvertime = reading != null ? reading.avoidOvertime()
+                : lower.matches("(?s).*(straordinar|\\bovertime\\b|\\bextra hours\\b).*");
+        boolean onTime = reading != null ? reading.onTime()
+                : lower.matches("(?s).*(puntual|in tempo|scadenz|ritard|urgent|\\bon time\\b|\\bdeadlines?\\b|\\bdue dates?\\b"
+                        + "|\\blate\\b|\\blateness\\b|\\bdelays?\\b|\\basap\\b).*");
+        boolean fewSetups = reading != null ? reading.fewSetups()
+                : lower.matches("(?s).*(setup|set-up|cambi|attrezzaggi|changeover|change-over).*");
         if (avoidOvertime) {
             overtime = 8;
             preferences.add("Evitare gli straordinari");
@@ -289,6 +332,7 @@ public class InterpretService {
      * l'inizio è oggi il periodo parte da adesso (al quarto d'ora successivo); dopo le 17 dal giorno lavorativo dopo.
      */
     static Period period(String lower, LocalDateTime now) {
+        lower = fromEnglish(lower);
         LocalDate today = now.toLocalDate();
         LocalDate from = null;
         LocalDate to = null;
@@ -407,6 +451,40 @@ public class InterpretService {
         };
         return w.contains("prossim") ? today.with(TemporalAdjusters.next(day))
                 : reference.with(TemporalAdjusters.nextOrSame(day));
+    }
+
+    /**
+     * Le espressioni di tempo inglesi, in minuscolo, riscritte nelle forme italiane che le regole riconoscono: "from
+     * tuesday to friday" diventa "da martedì a venerdì", "by december 18th" diventa "entro 18 dicembre", "next week"
+     * diventa "prossima settimana". Il testo italiano resta com'è. Le date in cifre restano giorno/mese.
+     */
+    static String fromEnglish(String lower) {
+        String s = EN_ORDINAL.matcher(lower).replaceAll("$1");
+        s = EN_MONTH_FIRST.matcher(s).replaceAll(m -> {
+            String month = italianMonth(m.group(1));
+            String year = m.group(4) == null ? "" : " " + m.group(4);
+            return m.group(3) == null ? m.group(2) + " " + month + year
+                    : "dal " + m.group(2) + " al " + m.group(3) + " " + month + year;
+        });
+        s = EN_DAY_RANGE.matcher(s).replaceAll(m -> "dal " + m.group(1) + " al " + m.group(2) + " " + italianMonth(m.group(3)));
+        s = EN_DAY_FIRST.matcher(s).replaceAll(m -> m.group(1) + " " + italianMonth(m.group(2)));
+        s = EN_NEXT_DAY.matcher(s).replaceAll(m -> {
+            String day = italianDay(m.group(1));
+            return day + (day.equals("domenica") ? " prossima" : " prossimo");
+        });
+        s = EN_DAY.matcher(s).replaceAll(m -> italianDay(m.group(1)));
+        for (String[] w : EN_WORDS) {
+            s = s.replaceAll(w[0], w[1]);
+        }
+        return s.replaceAll("\\s+", " ");
+    }
+
+    private static String italianMonth(String english) {
+        return MONTH_LIST.get(EN_MONTH_LIST.indexOf(english));
+    }
+
+    private static String italianDay(String english) {
+        return IT_DAY_LIST.get(EN_DAY_LIST.indexOf(english));
     }
 
     /** Giorno e mese senza anno: quest'anno, o il prossimo se la data è già passata. */

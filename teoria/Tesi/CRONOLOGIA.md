@@ -47,6 +47,8 @@ l'aggiornamento della tesi dello stesso giorno.
 - [ ] **Impianto caricato dall'LLM** (10 dicembre, non committato): database vuoto (profilo `vuoto`), mobilificio
   descritto a parole e letto da Gemma 4 12B con `scripts/impianto_llm.py`, poi pianificato con LLM, M1 e M2. Mostra che il
   modello è generico (cambia l'impianto, non il codice). Capitoli: `later/06_implementation`, `05_architecture`.
+- [ ] **Richieste in italiano e in inglese** (16 dicembre, non committato): regole e LLM leggono le due lingue,
+  risposte in italiano. Capitolo: `later/06_implementation`.
 - [ ] **Decisione presa a M1** (18 dicembre, con la demo): in `03_gantt` c'è l'esito della valutazione, non la
   decisione presa con il relatore.
 
@@ -240,3 +242,9 @@ piani costruiti dalla policy M2, nessun ritardo.
 **15 dicembre (AI).** La policy M2 pubblicata (`dati/modelli/pubblicati/m2-lgbm-1.0.0`) entra in git come il modello
 M1 (decisione P9): chi clona la repo avvia il servizio con la policy, non solo con le regole.
 *Tesi:* `later/10_developer_guide` (dove sono i modelli per avviare il servizio).
+
+**16 dicembre (backend, non committato).** La richiesta di pianificazione si può scrivere in italiano o in inglese:
+le regole riscrivono le espressioni di tempo inglesi in quelle italiane (`InterpretService.fromEnglish`), le parole
+chiave dei pesi ci sono nelle due lingue, il prompt dell'LLM accetta le due lingue con un calendario bilingue. Le
+risposte restano in italiano. Test: 121 (`CHANGELOG` del backend).
+*Tesi:* `later/06_implementation`.

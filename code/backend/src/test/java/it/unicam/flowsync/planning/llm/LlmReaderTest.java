@@ -53,7 +53,8 @@ class LlmReaderTest {
     void theMessageCarriesAReadyCalendar() {
         String m = LlmReader.userMessage("Pianifica C-101", LocalDateTime.of(2026, 12, 10, 18, 0),
                 List.of(new OrderLine("C-101", "READY", "Staffe", "Officine Rossi")));
-        assertThat(m).contains("Oggi è giovedì 10 dicembre 2026 (2026-12-10)", "2026-12-11 venerdì 11 dicembre 2026 (domani)",
+        assertThat(m).contains("Oggi è giovedì 10 dicembre 2026 (2026-12-10)",
+                "2026-12-11 venerdì 11 dicembre 2026 (domani) / Friday 11 December 2026 (tomorrow)",
                 "\"prossima settimana\" = da 2026-12-14 a 2026-12-18", "- C-101: aperta, Staffe, Officine Rossi", "Richiesta: «Pianifica C-101»");
     }
 }
